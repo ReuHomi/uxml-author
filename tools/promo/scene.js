@@ -1,7 +1,8 @@
 /*
- * The uxml-author promo scene. The terminal on the left replays one session of the skill;
- * the report lines and exit codes are the real output of this run (window.DATA, written by
- * record.mjs). The browser on the right shows the two preview pages that the same run wrote.
+ * The uxml-author promo scene: one agent chat session with the skill. The person types,
+ * the agent answers and calls the skill's tools, and the preview pane shows the pages the
+ * tools wrote. Every tool result (report lines, exit codes, file names) is the real output
+ * of this run (window.DATA, written by record.mjs).
  * window.seek(t) is a pure function of t, so record.mjs can capture frames in any order.
  */
 (function () {
@@ -11,79 +12,65 @@
     var e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; parent.appendChild(e); return e;
   }
   function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  var lines = function (text) { return text.split('\n').filter(function (l) { return l.length; }); };
 
-  var PROMPT = 'Make a settings screen for my Unity game: a sidebar with icons, display options, Apply and Cancel.';
-  var DIFF = ['  .btn {', '-     min-width: 240px;', '+     min-width: 88px;'];
-  var problemLines = function (text) { return text.split('\n').filter(function (l) { return l.length; }); };
-
-  // [time, class, text, typed?] — a typed line is written at CPS characters a second.
-  var CPS = 75;
-  var T_PROMPT = 0.4;
-  var T_FIX = 6.9;
-  var T_RUN2 = 8.2;
-  var T_BIND = 10.2;
-  var T_END = 13.0;
-  var DURATION = T_END + 2.4;
-  var ROWS = [
-    [2.2, 'tool', '● Skill(uxml-author)'],
-    [2.45, 'dim', '  Write Settings.uxml (' + D.uxmlLines + ' lines)'],
-    [2.65, 'dim', '  Write Settings.uss (' + D.ussLines + ' lines)'],
-    [2.85, 'dim', '  5 SVG icons in "assets", checked by prepareSvg'],
-    [3.2, 'cmd', '$ node preview.mjs job.json', true],
+  // The conversation. A user line is typed in the composer, then sent; an agent line
+  // streams in; a tool call runs, then shows its result.
+  var SCRIPT = [
+    { kind: 'user', text: 'Make a settings screen for my Unity game: a sidebar with icons, display options, Apply and Cancel.' },
+    { kind: 'agent', text: 'I\'ll write the UXML and USS with uxml-author, then check them in the preview.' },
+    { kind: 'tool', name: 'Write', arg: 'Settings.uxml', code: null, body: ['<span class="dim">' + D.uxmlLines + ' lines</span>'] },
+    { kind: 'tool', name: 'Write', arg: 'Settings.uss', code: null, body: ['<span class="dim">' + D.ussLines + ' lines, 5 SVG icons in "assets"</span>'] },
+    { kind: 'tool', name: 'Run', arg: 'preview.mjs job.json', code: D.draft.code, preview: 0,
+      body: lines(D.draft.problems).map(esc) },
+    { kind: 'agent', text: 'The check found two problems. The buttons\' min-width squeezes the footer: the restart note collapses and Apply overflows the panel. I\'ll fix them.' },
+    { kind: 'tool', name: 'Edit', arg: 'Settings.uss', code: null,
+      body: ['<span class="dim">  .btn {</span>', '<span class="del">-     min-width: 240px;</span>', '<span class="add">+     min-width: 88px;</span>'] },
+    { kind: 'tool', name: 'Run', arg: 'preview.mjs job.json', code: D.fixed.code, preview: 1,
+      body: lines(D.fixed.problems).map(esc).concat(['<span class="good">Pass</span>']) },
+    { kind: 'agent', text: 'Fixed. The preview passes, and the page on the right is the exact one it checked.' },
+    { kind: 'user', text: 'Nice. Can I get the C# for it?' },
+    { kind: 'tool', name: 'Run', arg: 'bind-csharp.mjs bind.json', code: D.bind.code,
+      body: [esc(D.bind.summary), '<span class="dim">SettingsController.Bindings.cs  SettingsController.cs  ui-contract.md</span>'] },
+    { kind: 'agent', text: 'Done. The .Bindings.cs file is rewritten on every run; SettingsController.cs is yours to edit. ui-contract.md lists the names the C# uses.' },
   ];
-  var T_REPORT1 = 3.2 + 27 / CPS + 0.3;
-  problemLines(D.draft.problems).forEach(function (l, i) { ROWS.push([T_REPORT1 + i * 0.12, 'out', l]); });
-  ROWS.push([T_REPORT1 + 0.5, 'bad', 'exit ' + D.draft.code]);
-  ROWS.push([T_FIX - 0.25, 'out', '']);
-  ROWS.push([T_FIX, 'tool', '● The buttons\' min-width squeezes the footer row.']);
-  ROWS.push([T_FIX + 0.3, 'dim', DIFF[0]]);
-  ROWS.push([T_FIX + 0.5, 'del', DIFF[1]]);
-  ROWS.push([T_FIX + 0.8, 'add', DIFF[2], true]);
-  ROWS.push([T_RUN2, 'cmd', '$ node preview.mjs job.json', true]);
-  var T_REPORT2 = T_RUN2 + 27 / CPS + 0.3;
-  problemLines(D.fixed.problems).forEach(function (l, i) { ROWS.push([T_REPORT2 + i * 0.12, 'out', l]); });
-  ROWS.push([T_REPORT2 + 0.3, 'good', 'exit ' + D.fixed.code + '  Pass']);
-  ROWS.push([T_BIND - 0.2, 'out', '']);
-  ROWS.push([T_BIND, 'cmd', '$ node bind-csharp.mjs bind.json', true]);
-  var T_BINDOUT = T_BIND + 32 / CPS + 0.3;
-  ROWS.push([T_BINDOUT, 'out', D.bind.summary]);
-  ROWS.push([T_BINDOUT + 0.15, 'dim', '  SettingsController.Bindings.cs']);
-  ROWS.push([T_BINDOUT + 0.3, 'dim', '  SettingsController.cs']);
-  ROWS.push([T_BINDOUT + 0.45, 'dim', '  ui-contract.md']);
+  var TYPE_CPS = 42, STREAM_CPS = 130;
+  var t = 0.6;
+  SCRIPT.forEach(function (s) {
+    s.start = t;
+    if (s.kind === 'user') { s.typeEnd = t + s.text.length / TYPE_CPS; s.shown = s.typeEnd + 0.35; t = s.shown + 0.5; }
+    else if (s.kind === 'agent') { s.shown = t; s.end = t + s.text.length / STREAM_CPS; t = s.end + 0.45; }
+    else { s.shown = t; s.done = t + (s.name === 'Run' ? 0.9 : 0.45); t = s.done + 0.25 + s.body.length * 0.12 + (s.code ? 0.9 : 0.25); }
+  });
+  var T_END = t + 1.2;
+  var DURATION = T_END + 2.6;
 
   // --- frame
-  el('div', 'top', stage, '<span class="brand">uxml-author</span><span class="ver">skill for Claude</span><span class="tag">Unity UI Toolkit screens, checked before opening Unity</span>');
-  var term = el('div', 'card term', stage);
-  el('div', 'tabs', term, '<span class="tab on">Claude Code</span>');
-  var src = el('div', 'src', term);
-  var lines = el('div', 'lines', src);
-  var browser = el('div', 'card browser', stage, '<div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url">Settings.html</span></div>');
-  var viewport = el('div', 'viewport', browser);
-  el('div', 'empty', viewport, 'The preview page appears here.');
+  el('div', 'bar', stage, '<span class="dot"></span><span class="title">New session</span><span class="skill">skill: uxml-author</span><span class="right">Unity UI Toolkit screens, checked before opening Unity</span>');
+  var chat = el('div', 'chat', stage);
+  var log = el('div', 'log', chat);
+  var composer = el('div', 'composer', chat);
+  var pane = el('div', 'pane', stage, '<div class="ptabs"><span class="ptab on">Settings.html</span><span class="ptab">Report</span></div>');
+  var view = el('div', 'view', pane);
+  el('div', 'empty', view, 'The preview page will open here.');
   var frames = ['draft', 'fixed'].map(function (name) {
-    var f = el('iframe', '', viewport); f.src = './' + name + '.html'; f.style.opacity = '0'; return f;
+    var f = el('iframe', '', view); f.src = './' + name + '.html'; f.style.opacity = '0'; return f;
   });
-  var caption = el('div', 'caption', stage);
-  el('div', 'end', stage, '<div class="big">uxml-author</div><div class="pill">a skill for Claude</div>' +
+  var end = el('div', 'end', stage, '<div class="big">uxml-author</div><div class="pill">a skill for Claude and other agents</div>' +
     '<div class="line">Design Unity UI Toolkit screens and see them before Unity does.</div>' +
     '<div class="feat">UXML · USS · browser preview by uxml-preview 0.9.0 · exit codes · C# binding draft · name contract</div>');
-  var end = stage.lastChild;
 
-  // The preview page renders after load; wait for its verdict line.
   window.ready = Promise.all(frames.map(function (f) {
     return new Promise(function (resolve) {
       var poll = function () {
         var d = f.contentDocument;
-        if (d && d.body && /Pass|Attention/.test(d.body.innerText)) {
-          f.contentWindow.scrollTo(16, 140);
-          resolve();
-        } else setTimeout(poll, 100);
+        if (d && d.body && /Pass|Attention/.test(d.body.innerText)) { f.contentWindow.scrollTo(16, 140); resolve(); }
+        else setTimeout(poll, 100);
       };
       f.addEventListener('load', poll);
     });
   })).then(function () { window.seek(0); return { duration: DURATION }; });
 
-  // --- timeline
   function clamp(x) { return Math.max(0, Math.min(1, x)); }
   function ease(x) { x = clamp(x); return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
   function span(t, a, b) { return ease((t - a) / (b - a)); }
@@ -91,30 +78,39 @@
   window.seek = function (t) {
     stage.style.opacity = String(span(t, 0, 0.5));
     var html = [];
-    var pn = Math.floor(clamp((t - T_PROMPT) / (PROMPT.length / CPS * 0.6)) * PROMPT.length);
-    if (t >= T_PROMPT) html.push('<div class="you">' + esc(PROMPT.slice(0, pn)) + (pn < PROMPT.length ? '<span class="cursor"></span>' : '') + '</div>');
-    ROWS.forEach(function (r) {
-      if (t < r[0]) return;
-      var text = r[2];
-      var cursor = false;
-      if (r[3]) {
-        var n = Math.floor(clamp((t - r[0]) / (text.length / CPS)) * text.length);
-        cursor = n < text.length; text = text.slice(0, n);
+    var typing = null;
+    var preview = -1;
+    SCRIPT.forEach(function (s) {
+      if (t < s.start) return;
+      if (s.kind === 'user') {
+        if (t < s.shown) { typing = s; return; }
+        html.push('<div class="msg user"><div class="bubble">' + esc(s.text) + '</div></div>');
+      } else if (s.kind === 'agent') {
+        var n = Math.floor(clamp((t - s.shown) / (s.end - s.shown)) * s.text.length);
+        html.push('<div class="msg agent"><div class="av">✦</div><div class="text">' + esc(s.text.slice(0, n)) + '</div></div>');
+      } else {
+        var done = t >= s.done;
+        var state = !done ? 'run' : s.code === null || s.code === 0 ? 'ok' : 'fail';
+        var head = '<div class="head"><span class="icon ' + state + '"></span><span class="name">' + s.name + '</span><span class="arg">' + esc(s.arg) + '</span>' +
+          (done && s.code !== null ? '<span class="code ' + (s.code === 0 ? 'ok' : 'fail') + '">exit ' + s.code + '</span>' : '') + '</div>';
+        var shown = done ? Math.floor((t - s.done) / 0.12) + 1 : 0;
+        var body = shown > 0 ? '<div class="body">' + s.body.slice(0, shown).join('\n') + '</div>' : '';
+        html.push('<div class="tool">' + head + body + '</div>');
+        if (done && s.preview !== undefined) preview = s.preview;
       }
-      html.push('<div class="' + r[1] + '">' + esc(text) + (cursor ? '<span class="cursor"></span>' : '') + '</div>');
     });
-    lines.innerHTML = html.join('');
-    var over = lines.offsetHeight - (src.offsetHeight - 24);
-    lines.style.transform = over > 0 ? 'translateY(' + -over + 'px)' : '';
-    frames[0].style.opacity = String(span(t, T_REPORT1 - 0.1, T_REPORT1 + 0.3));
-    frames[1].style.opacity = String(span(t, T_REPORT2 - 0.1, T_REPORT2 + 0.3));
-    var cap, a, b;
-    if (t < T_REPORT1 - 0.2) { cap = 'Describe a screen. Claude writes the <b>UXML</b> and <b>USS</b> with the skill.'; a = 0.5; b = T_REPORT1 - 0.2; }
-    else if (t < T_FIX) { cap = 'The skill renders it with <b>uxml-preview</b> and checks it. <b>Exit 1</b> shows what broke.'; a = T_REPORT1 - 0.2; b = T_FIX; }
-    else if (t < T_BIND) { cap = 'Claude fixes it before you open Unity. <b>Exit 0</b>, and the page says Pass.'; a = T_FIX; b = T_BIND; }
-    else { cap = 'Then a <b>C# binding draft</b> and a <b>name contract</b>, using the same names.'; a = T_BIND; b = T_END; }
-    caption.innerHTML = cap;
-    caption.style.opacity = String(span(t, a, a + 0.3) * (1 - span(t, b - 0.3, b)));
+    log.innerHTML = html.join('');
+    var room = chat.offsetHeight - 92;
+    var over = log.offsetHeight - room;
+    log.style.transform = over > 0 ? 'translateY(' + -over + 'px)' : '';
+    if (typing) {
+      var k = Math.floor(clamp((t - typing.start) / (typing.typeEnd - typing.start)) * typing.text.length);
+      var shownText = typing.text.slice(0, k);
+      var max = 58;
+      if (shownText.length > max) shownText = '…' + shownText.slice(-max);
+      composer.innerHTML = '<span>' + esc(shownText) + '</span><span class="cursor"></span><span class="send on"></span>';
+    } else composer.innerHTML = '<span class="ph">Message the agent</span><span class="send"></span>';
+    frames.forEach(function (f, i) { f.style.opacity = preview === i ? '1' : '0'; });
     end.style.opacity = String(span(t, T_END, T_END + 0.4));
   };
 })();
