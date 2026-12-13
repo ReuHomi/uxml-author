@@ -461,10 +461,28 @@
       waitsMemo.set(id, out);
       return out;
     }
-    function contentSized(id, k) {
+    // An axis is left to content only when no USS on the element fixes it: not
+    // its width/height, not a zero max-width/max-height, and not flex-basis on
+    // the parent's main axis (USS: flex-direction defaults to column). A zero
+    // that one of these gives is the same with any file (re-audit, 2026-12-14).
+    function styleValue(id, k) {
       var m = resolved.styles.get(id);
       var v = m && m.get(k);
-      return !v || String(v.value).trim() === 'auto';
+      return v ? String(v.value).trim() : null;
+    }
+    function contentSized(id, k) {
+      var v = styleValue(id, k);
+      if (v !== null && v !== 'auto') return false;
+      var max = styleValue(id, k === 'width' ? 'max-width' : 'max-height');
+      if (max !== null && EXPLICIT_ZERO.test(max)) return false;
+      var basis = styleValue(id, 'flex-basis');
+      if (basis !== null && basis !== 'auto') {
+        var info = labels.get(id);
+        var dir = info && info.parent != null ? styleValue(info.parent, 'flex-direction') : null;
+        var main = dir === 'row' || dir === 'row-reverse' ? 'width' : 'height';
+        if (k === main) return false;
+      }
+      return true;
     }
     function zeroExcused(id, box) {
       if (!waitsOnImage(id)) return false;

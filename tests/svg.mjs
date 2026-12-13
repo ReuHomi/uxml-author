@@ -131,6 +131,9 @@ for (const [name, style, okCode, refusedCode, want, notWant] of [
   ['ax-height0', 'height: 0px;', 1, 1, /#Icon has no size/, null],
   ['ax-wide', 'width: 420px;', 1, 1, /#Icon runs outside the panel/, /#Icon has no size/],
   ['ax-width0-h20', 'width: 0px; height: 20px;', 1, 1, /#Icon has no size/, null],
+  // Re-audit edge cases (2026-12-14): a zero that a constraint gives, not the picture.
+  ['ax-maxw0', 'max-width: 0px;', 1, 1, /#Icon has no size/, null],
+  ['ax-maxh0', 'max-height: 0px;', 1, 1, /#Icon has no size/, null],
 ]) {
   const ok = runCase(name + '-ok', style, 'icon.svg');
   expect(ok.code === okCode, `${name}, accepted file: ${okCode} (got ${ok.code})`);
@@ -154,6 +157,41 @@ const wrapped = (wrapStyle) => `<ui:UXML xmlns:ui="UnityEngine.UIElements">
     const r = runCase(name, '', file, {}, wrapped(''));
     expect(r.code === 3, `${name}: an auto-size parent of an image of unknown size → 3, not 1 (got ${r.code})`);
     expect(!problemLines(r.out).some((l) => /#Wrap|#Icon/.test(l)), `${name}: neither #Wrap nor #Icon is a problem`);
+  }
+  // Re-audit edge cases (2026-12-14): two auto-size levels, and a parent that
+  // also holds a child of known size. The accepted file is the control.
+  const nested = `<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <ui:VisualElement name="Root" style="align-items: flex-start; width: 300px; height: 200px;">
+    <ui:VisualElement name="Outer"><ui:VisualElement name="Wrap"><ui:Image name="Icon" source="icon.svg" /></ui:VisualElement></ui:VisualElement>
+  </ui:VisualElement></ui:UXML>`;
+  const mixed = (dir) => `<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <ui:VisualElement name="Root" style="align-items: flex-start; width: 300px; height: 200px;">
+    <ui:VisualElement name="Wrap" style="flex-direction: ${dir}; align-items: flex-start;"><ui:VisualElement name="Known" style="width: 50px; height: 20px;" /><ui:Image name="Icon" source="icon.svg" /></ui:VisualElement>
+  </ui:VisualElement></ui:UXML>`;
+  for (const [name, uxml] of [['nested', nested], ['mixed-col', mixed('column')], ['mixed-row', mixed('row')]]) {
+    const ok = runCase(name + '-ok', '', 'icon.svg', {}, uxml);
+    expect(ok.code === 0, `${name}, accepted file: 0 (got ${ok.code})`);
+    const bad = runCase(name + '-refused', '', 'scripted.svg', {}, uxml);
+    expect(bad.code === 3, `${name}, refused file: 3 (got ${bad.code})`);
+    expect(!problemLines(bad.out).length, `${name}, refused file: no problems (got ${problemLines(bad.out).join(' | ')})`);
+  }
+  // The cross axis has a size, so only the main axis can be zero: a rule that
+  // takes the wrong axis as main lets the zero through.
+  const basisIn = (dir) => `<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <ui:VisualElement name="Root" style="flex-direction: ${dir}; align-items: flex-start; width: 300px; height: 200px;">
+    <ui:Image name="Icon" source="icon.svg" style="flex-basis: 0px; flex-shrink: 1; ${dir === 'row' ? 'height' : 'width'}: 20px;" />
+  </ui:VisualElement></ui:UXML>`;
+  for (const dir of ['column', 'row']) {
+    const basis = basisIn(dir);
+    const ok = runCase('basis0-' + dir + '-ok', '', 'icon.svg', {}, basis);
+    const bad = runCase('basis0-' + dir + '-refused', '', 'scripted.svg', {}, basis);
+    const okZero = /#Icon has no size/.test(problemLines(ok.out).join('\n'));
+    // flex-basis: 0 sets the main axis (height, in a column). Whatever the core
+    // gives the accepted file, a refused file must not hide that zero.
+    expect(!okZero || (bad.code === 1 && problemLines(bad.out).some((l) => /#Icon has no size/.test(l))),
+      `flex-basis 0 in a ${dir}: the refused file keeps the zero the accepted file shows (accepted ${ok.code}, refused ${bad.code})`);
+    expect(okZero, `flex-basis 0 in a ${dir}: the accepted file has a zero main axis, so the row above tests something`);
+    console.log(`  info flex-basis 0 in a ${dir}: accepted ${ok.code}${okZero ? ' (#Icon has no size)' : ''}, refused ${bad.code}`);
   }
   const zero = runCase('wrap-zero', '', 'scripted.svg', {}, wrapped('height: 0px;'));
   expect(zero.code === 1, `wrapped, parent with an explicit height 0: still 1 (got ${zero.code})`);
