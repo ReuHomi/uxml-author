@@ -30,6 +30,13 @@ does not declare is a console error in Unity, and the child goes to the content
 container. The report lists it alongside the available slots and exits with
 code 1.
 
+**Do not put an `Instance` in another `Instance`.** When the children of an
+`Instance` hold another `Instance`, directly or inside a wrapper element, Unity
+finds none of the outer template's slots. Each slot child goes to the content container, and Unity logs
+`Slot 'X' was not found` with an empty slot list. The report shows this error
+and exits with code 1. To fill a slot with a template, put the inner `Instance`
+in the outer template's own file.
+
 **Declare every template you use.** Unity drops an `Instance` whose `template`
 does not match any `<ui:Template>`, along with all its children. A
 `<ui:Template>` that specifies only `path=` is not read by Unity 6.7 either;

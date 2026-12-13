@@ -2,13 +2,8 @@
 
 ## Unreleased — uxml-preview 0.9.0
 
-Prepares the move to uxml-preview 0.9.0, whose reference is Unity 6.7
-(6000.7.0f1). The bundled core will be regenerated when 0.9.0 is published;
-until then `src/core.bundle.js` is still 0.7.1. These fail against it: the
-`prepareSvg` export in `tests/docs.mjs`, five cases (grid, the font message,
-three slot cases) and `tests/svg.mjs`, where an SVG asset stops the run with
-code 2 because the 0.7.1 core has no `prepareSvg`. Against a bundle built from
-the 0.9.0 candidate, all suites pass except the build-script version hint.
+Moves to uxml-preview 0.9.0, whose reference is Unity 6.7 (6000.7.0f1).
+`src/core.bundle.js` is regenerated from the published `uxml-preview@0.9.0`.
 
 ### Behaviour changes
 
@@ -17,6 +12,11 @@ the 0.9.0 candidate, all suites pass except the build-script version hint.
   6000.7.0f1. A declared slot is no longer listed under *Not drawn by this
   preview*. A `slot` the template does not declare exits 1 (it was 0): Unity
   logs an error for it, and the report names the slots that exist.
+- **A declared template written directly in a slot is expanded.** Before, it
+  was dropped and the screen passed. Now Unity's behaviour applies: when an
+  `Instance` holds another `Instance` (also inside a wrapper), Unity finds none of the outer
+  template's slots, logs `Slot '<name>' was not found` with an empty list and
+  puts the child in the content container. The run exits 1.
 - **`display: grid` exits 3** (it was 1). Unity 6.7 accepts it; the core lays it
   out as flex and says so, so it is a layout gap, not a defect.
 - **An SVG in `assets` goes through the core's `prepareSvg`.** Before, the raw

@@ -736,6 +736,30 @@ console.log('\nassembled screens — more than one file behind one panel');
   expect(/Slot 'bdy' was not found/.test(st) && /body/.test(st.split("Slot 'bdy'")[1] || ''),
     'a slot the template does not declare is named, with the slots that exist');
   expect(exitOf(slotTypo) === 1, 'and it fails the screen — Unity logs an error for it');
+  // A declared template written directly in a slot (integration review, 2026-12-13).
+  // Against the 0.7.1 bundle the CLI called the declared template undeclared. Core
+  // 0.9.0 expands it, and follows Unity 6000.7.0f1 (core m2/g-slot-instance.json):
+  // when an Instance's children hold another expanded Instance, Unity finds none of
+  // the outer template's slots, logs `Slot 'body' was not found. Existing slots: `
+  // with an empty list, and the child goes to the content container.
+  writeFileSync(TMP + 'asm/Parts/Badge.uxml',
+    `<ui:UXML xmlns:ui="UnityEngine.UIElements">
+     <ui:VisualElement name="leaf" style="width: 70px; height: 24px;" /></ui:UXML>`);
+  writeFileSync(TMP + 'asm/SlotInst.uxml',
+    `<ui:UXML xmlns:ui="UnityEngine.UIElements"><Style src="Styles/Main.uss" />
+     <ui:Template name="W" src="Parts/Slotted.uxml" />
+     <ui:Template name="B" src="Parts/Badge.uxml" />
+     <ui:VisualElement name="Panel"><ui:Instance template="W" name="w">
+       <ui:Instance template="B" slot="body" name="badge" /></ui:Instance></ui:VisualElement></ui:UXML>`);
+  const slotInst = job('asmslotinst', { uxml: 'asm/SlotInst.uxml', panel: { width: 480, height: 320 } });
+  let si = '';
+  try { si = execFileSync('node', [ROOT + 'scripts/preview.mjs', slotInst], { encoding: 'utf8' }); }
+  catch (e) { si = (e.stdout || '') + (e.stderr || ''); }
+  expect(!/not declared|template-not-declared/i.test(si),
+    'a declared template in a slot is not reported as undeclared');
+  expect(/Slot 'body' was not found\. Existing slots: *$/m.test(si),
+    'Unity\'s error for it is reported, with an empty slot list');
+  expect(exitOf(slotInst) === 1, 'and it fails the screen — Unity logs an error for it');
 
   writeFileSync(TMP + 'asm/Pkg.uxml',
     `<ui:UXML xmlns:ui="UnityEngine.UIElements"><Style src="Styles/Main.uss" />
