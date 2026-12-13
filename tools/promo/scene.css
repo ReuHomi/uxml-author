@@ -1,0 +1,36 @@
+/* The layout and colours of the uxml-preview 0.9.0 promo (tools/promo-0.9.0 there). */
+html, body { margin: 0; background: #0f1115; }
+#stage { position: relative; width: 1200px; height: 675px; overflow: hidden; background: #0f1115;
+  font-family: 'PromoInter', sans-serif; color: #e8ebf2; }
+.top { position: absolute; left: 28px; right: 28px; top: 18px; display: flex; align-items: baseline; }
+.brand { font-weight: 600; font-size: 19px; letter-spacing: -0.2px; }
+.ver { margin-left: 8px; font-size: 12px; color: #9aa3b5; }
+.tag { margin-left: auto; font-size: 12px; color: #8b93a5; }
+.card { position: absolute; top: 56px; height: 520px; border-radius: 10px; background: #171a21;
+  border: 1px solid #252a35; overflow: hidden; }
+.term { left: 28px; width: 476px; }
+.tabs { height: 34px; display: flex; align-items: center; gap: 4px; padding: 0 10px; border-bottom: 1px solid #252a35; font-size: 12px; }
+.tab { padding: 6px 10px; border-radius: 6px; color: #6f778a; }
+.tab.on { color: #e8ebf2; background: #222733; }
+.src { position: absolute; left: 0; right: 0; top: 35px; bottom: 0; overflow: hidden; }
+.lines { position: absolute; left: 14px; right: 14px; top: 12px; font: 11.5px/17px 'PromoMono', monospace; white-space: pre-wrap; color: #b9c0cf; }
+.lines div { min-height: 17px; }
+.you { color: #e8ebf2; background: #222733; border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; white-space: pre-wrap; }
+.tool { color: #d7a8f0; } .dim { color: #69728a; } .cmd { color: #82b4f5; } .out { color: #b9c0cf; }
+.bad { color: #f08a7a; } .good { color: #8fd39a; } .del { color: #f08a7a; } .add { color: #8fd39a; }
+.cursor { display: inline-block; width: 7px; height: 14px; background: #82b4f5; vertical-align: -2px; }
+.browser { left: 524px; width: 648px; background: #f7f7f5; }
+.chrome { height: 34px; display: flex; align-items: center; padding: 0 12px; background: #20242d; border-bottom: 1px solid #2b303c; }
+.dots i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #444b5a; margin-right: 6px; }
+.url { margin-left: 10px; flex: 1; height: 20px; border-radius: 5px; background: #161920; color: #8b93a5; font-size: 11px; line-height: 20px; padding-left: 10px; }
+.viewport { position: absolute; top: 35px; left: 0; right: 0; bottom: 0; background: #f7f7f5; overflow: hidden; }
+.viewport iframe { position: absolute; left: 0; top: 0; width: 880px; height: 800px; border: 0; transform-origin: 0 0; transform: scale(0.80); background: #f7f7f5; }
+.empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #9aa3b5; font-size: 13px; }
+.caption { position: absolute; left: 0; right: 0; top: 596px; text-align: center; font-size: 16px; color: #d5dae4; }
+.caption b { color: #fff; font-weight: 600; }
+.caption small { display: block; margin-top: 6px; font-size: 12px; color: #8b93a5; }
+.end { position: absolute; inset: 0; background: #0f1115; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.end .big { font-size: 52px; font-weight: 600; letter-spacing: -1px; }
+.end .pill { margin-top: 10px; padding: 4px 12px; border-radius: 999px; background: #232938; color: #b9c4dc; font-size: 14px; }
+.end .line { margin-top: 18px; font-size: 16px; color: #c3c9d6; }
+.end .feat { margin-top: 8px; font-size: 13px; color: #8b93a5; }
