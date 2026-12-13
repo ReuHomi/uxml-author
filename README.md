@@ -9,7 +9,8 @@ guess at what Unity will do.
 
 It is a [Claude Skill](https://docs.claude.com/en/docs/agents-and-tools/agent-skills/overview):
 a folder of instructions and scripts that an agent reads and runs. There is no UI
-to learn and no commands to memorise.
+to learn and no commands to memorise. It covers UI Toolkit only, not uGUI or
+IMGUI.
 
 ```
 "Make me an inventory panel with an item icon, a name, an auto-use toggle,
@@ -31,9 +32,11 @@ to learn and no commands to memorise.
 session.
 
 **Codex CLI, Gemini CLI, OpenClaw, Cursor** and other agents that read the
-SKILL.md format take the same folder; only the directory differs
+SKILL.md format use the same folder; only the install directory differs
 (`~/.codex/skills/`, `~/.gemini/skills/`, `.cursor/skills/`). Nothing in this
-skill is Claude-specific: it is a SKILL.md, a few Node scripts, and an exit code.
+skill requires Claude: it is a SKILL.md with a few reference files, some Node
+scripts, and an exit code. Claude Code fills in `${CLAUDE_SKILL_DIR}` in the
+commands; other agents use the skill's folder path there.
 
 **Anywhere else — hand the address to your agent and ask it to install.**
 
@@ -145,9 +148,10 @@ Both use the same exit codes: `0` ran and clean, `1` ran and found something,
 distinct from the second, because "checked and found a problem" and "never
 checked" must not look alike to whatever reads the result. The preview adds
 `3`: it ran and found nothing wrong with the screen, but the preview may differ
-from Unity — an image was over the embed budget, or a property that moves
-boxes in Unity was not laid out — so those parts need checking in Unity; the
-document needs no edit. A problem outranks it. `bind-csharp` uses only `0`, `1` and `2`.
+from Unity — an image was over the embed budget, a property that moves boxes in
+Unity was not laid out, or Hangul, Han, or Kana text used the default font,
+which Unity replaces with a fallback font. Those parts need checking in Unity,
+but the document needs no edit. A problem outranks it. `bind-csharp` uses only `0`, `1` and `2`.
 
 ```bash
 npm test    # conditions, exit codes, C# binding, and documentation
@@ -173,7 +177,8 @@ unaffected on Windows, which the same probe confirms.
 
 ## Not in scope
 
-Driving or installing the Unity editor. Generating game logic. Widening control
+uGUI (Canvas) and IMGUI screens. Driving or installing the Unity editor.
+Generating game logic. Widening control
 support — that belongs to the renderer. Writing into your project without being
 asked.
 

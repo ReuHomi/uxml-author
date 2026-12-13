@@ -24,12 +24,12 @@ then `src/core.bundle.js` is still 0.7.1, and five cases fail against it
 
 - SKILL.md: slots, undeclared templates and `path=`, and `z-index` follow Unity
   6.7.
-- SKILL.md is split. It keeps the rules, the loop, the exit codes and the
-  warning rules (about 7,600 characters, from 22,000). Job options, report
-  sections, templates and the C# side are in `reference/`, read only when a task
-  needs them. Claude Code keeps only the first 5,000 tokens of a skill after a
-  conversation is compacted; the old file was past that, and its last sections
-  held the rules on renames and the contract.
+- SKILL.md is now split. It keeps the rules, the loop, the exit codes, and the
+  warning rules (about 7,600 characters, down from 22,000). Job options, report
+  sections, templates, and the C# side are in `reference/`, read only when a
+  task needs them. Claude Code keeps only the first 5,000 tokens of a skill
+  after a conversation is compacted; the old file exceeded that limit, and its
+  last sections held the rules on renames and the contract.
 - The rules that apply for a full task are in one list near the top.
 - The description names UI Toolkit only. Requests for uGUI, IMGUI or work in
   the Unity editor are not for this skill.
