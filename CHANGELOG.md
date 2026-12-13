@@ -30,7 +30,10 @@ Moves to uxml-preview 0.9.0, which uses Unity 6.7 (6000.7.0f1) as its reference.
   budget still counts the bytes on disk.
 - **A `<ui:Image>` whose picture is missing from the preview is no longer
   "collapsed".** The core reports its size as unknown (a layout gap, exit 3);
-  Unity sizes it from the picture.
+  Unity sizes it from the picture. Only a zero on an axis that the USS leaves
+  to the picture is excused, on the image and on a parent sized only by it.
+  An explicit `width: 0` or `height: 0`, or an overflow on a known axis, still
+  exits 1.
 - **The report section for version-dependent values is called "Differs between
   Unity versions"** (it named 6000.0.40f1). Since 0.9.0 the core also lists
   values that differ between 6.3 and 6.7 there.

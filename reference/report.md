@@ -29,7 +29,9 @@ names. Tell the person it limits the code, not the screen.
 **Collapsed to zero size.** A failure without a warning. Usually a container
 whose children give it no height, or an element with no size and no content.
 An `<ui:Image>` whose picture this preview does not have is not here: it is
-under *Not laid out*, because Unity sizes it from the picture. Fix these only.
+under *Not laid out*, because Unity sizes it from the picture. A parent sized
+only by such an image is not here either. An explicit `width: 0` or
+`height: 0` stays here. Fix these only.
 Two other causes of zero size are not defects and have their own sections:
 
 **Hidden by `display: none`.** The element or an ancestor has `display: none`

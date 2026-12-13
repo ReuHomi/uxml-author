@@ -49,12 +49,12 @@ const screen = (style) => `<ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Image name="Icon" source="icon.svg"${style ? ` style="${style}"` : ''} />
   </ui:VisualElement></ui:UXML>`;
 
-function runCase(name, style, file, extra = {}) {
-  writeFileSync(TMP + name + '.uxml', screen(style));
+function runCase(name, style, file, extra = {}, uxml = screen(style)) {
+  writeFileSync(TMP + name + '.uxml', uxml);
   const jobPath = TMP + name + '.json';
   writeFileSync(jobPath, JSON.stringify({
     uxml: name + '.uxml', panel: { width: 400, height: 300 },
-    assets: { 'icon.svg': file }, out: name + '.html', ...extra,
+    assets: file === null ? {} : { 'icon.svg': file }, out: name + '.html', ...extra,
   }));
   let code = 0, out = '';
   try { out = execFileSync('node', [ROOT + 'scripts/preview.mjs', jobPath], { encoding: 'utf8', stdio: 'pipe' }); }
@@ -116,6 +116,52 @@ console.log('\nrefused SVG: the core\'s reason, never a document defect, never "
   expect(/unsafe/.test(sized.out), 'and the refusal is still reported');
   const box = sized.input && boxOf(sized.input, 'Icon');
   expect(!!box && box.w === 64 && box.h === 64, 'and the box keeps its USS size');
+}
+
+console.log('\nimage of unknown size: only the unknown axis is excused (integration audit A1, A2)');
+// An Image whose picture the preview could not size has an unknown intrinsic
+// size on each axis its USS leaves to content. Only a zero on such an axis is
+// the preview's. An explicit 0 and an overflow on a known axis stay defects:
+// the same USS gives them with the accepted file too. The accepted file is
+// the control in each row. No new Unity measurement; the codes follow the
+// SKILL.md contract (explicit 0 and overflow are 1, a preview gap is 3).
+const problemLines = (out) => (out.split(/\nproblems \(\d+\)/)[1] || '').split('\n').filter((l) => /^\s+-/.test(l));
+for (const [name, style, okCode, refusedCode, want, notWant] of [
+  ['ax-width0', 'width: 0px;', 1, 1, /#Icon has no size/, null],
+  ['ax-height0', 'height: 0px;', 1, 1, /#Icon has no size/, null],
+  ['ax-wide', 'width: 420px;', 1, 1, /#Icon runs outside the panel/, /#Icon has no size/],
+  ['ax-width0-h20', 'width: 0px; height: 20px;', 1, 1, /#Icon has no size/, null],
+]) {
+  const ok = runCase(name + '-ok', style, 'icon.svg');
+  expect(ok.code === okCode, `${name}, accepted file: ${okCode} (got ${ok.code})`);
+  const bad = runCase(name + '-refused', style, 'scripted.svg');
+  const lines = problemLines(bad.out);
+  expect(bad.code === refusedCode, `${name}, refused file: ${refusedCode}, as with the accepted file (got ${bad.code})`);
+  expect(lines.some((l) => want.test(l)), `${name}, refused file: the problem names ${want.source}`);
+  if (notWant) expect(!lines.some((l) => notWant.test(l)), `${name}, refused file: the unknown axis is not called ${notWant.source}`);
+}
+
+const wrapped = (wrapStyle) => `<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <ui:VisualElement name="Root" style="align-items: flex-start; width: 300px; height: 200px;">
+    <ui:VisualElement name="Wrap"${wrapStyle ? ` style="${wrapStyle}"` : ''}><ui:Image name="Icon" source="icon.svg" /></ui:VisualElement>
+  </ui:VisualElement></ui:UXML>`;
+{
+  const ok = runCase('wrap-ok', '', 'icon.svg', {}, wrapped(''));
+  expect(ok.code === 0, `wrapped, accepted file: 0 (got ${ok.code})`);
+  const wb = ok.input && boxOf(ok.input, 'Wrap');
+  expect(!!wb && wb.w === 32 && wb.h === 16, `wrapped, accepted file: #Wrap is 32 x 16 (got ${wb && wb.w + ' x ' + wb.h})`);
+  for (const [name, file] of [['wrap-refused', 'scripted.svg'], ['wrap-absent', null]]) {
+    const r = runCase(name, '', file, {}, wrapped(''));
+    expect(r.code === 3, `${name}: an auto-size parent of an image of unknown size → 3, not 1 (got ${r.code})`);
+    expect(!problemLines(r.out).some((l) => /#Wrap|#Icon/.test(l)), `${name}: neither #Wrap nor #Icon is a problem`);
+  }
+  const zero = runCase('wrap-zero', '', 'scripted.svg', {}, wrapped('height: 0px;'));
+  expect(zero.code === 1, `wrapped, parent with an explicit height 0: still 1 (got ${zero.code})`);
+  expect(problemLines(zero.out).some((l) => /#Wrap has no size/.test(l)), 'and the problem names #Wrap');
+  const wide = runCase('wrap-wide', '', 'scripted.svg', {}, wrapped('width: 420px;'));
+  expect(wide.code === 1, `wrapped, parent wider than the panel: still 1 (got ${wide.code})`);
+  expect(problemLines(wide.out).some((l) => /#Wrap runs outside the panel/.test(l)), 'and the problem names #Wrap');
+  expect(!problemLines(wide.out).some((l) => /has no size/.test(l)), 'and no zero size is blamed on the unknown axis');
 }
 
 console.log('\nSVG over the budget: counted on the bytes on disk, and a 3');

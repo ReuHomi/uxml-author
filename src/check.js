@@ -377,15 +377,17 @@
     unsupported.forEach(function (w) {
       if (w.node != null && (!w.subject || w.subject.kind === 'control')) excluded.add(w.node);
     });
-    // The same for an Image whose own picture this preview could not size: the
-    // core warns on its `source` or `--unity-image` that the intrinsic size is
-    // unavailable (no image, an image over the budget, a refused SVG). Unity sizes
-    // it from the imported asset, so its zero size here is the preview's, not the
-    // document's. The layout-gap line already names it; a collapse would call a
-    // correct <ui:Image source="icon.svg"/> a defect.
+    // An Image whose own picture this preview could not size: the core warns on
+    // its `source` or `--unity-image` that the intrinsic size is unavailable (no
+    // image, an image over the budget, a refused SVG). Unity sizes it from the
+    // imported asset. So a zero on an axis that its USS leaves to content is the
+    // preview's, not the document's; the layout-gap line already names it. The
+    // node is not excluded: an explicit 0 and an overflow on a known axis are
+    // the same with any file, so they stay defects (integration audit A1).
+    var unknownImage = new Set();
     channels.layoutGaps.forEach(function (w) {
       var p = w.subject && w.subject.kind === 'property' && w.subject.property;
-      if (w.node != null && (p === 'source' || p === '--unity-image')) excluded.add(w.node);
+      if (w.node != null && (p === 'source' || p === '--unity-image')) unknownImage.add(w.node);
     });
 
     // Two different things used to share one `return` here, and only one of them
@@ -439,6 +441,38 @@
       return out;
     }
 
+    // Waits on an image of unknown size: the image itself, or an element whose
+    // laid-out children are all hidden, emptied or waiting, at least one of them
+    // waiting. Such an element's size on an axis that its USS leaves to content
+    // comes from the image, so a zero there is excused too (integration audit A2).
+    // The excuse is per axis, never per node: an explicit 0 or an overflow on the
+    // element itself stays a defect.
+    var waitsMemo = new Map();
+    function waitsOnImage(id) {
+      if (waitsMemo.has(id)) return waitsMemo.get(id);
+      waitsMemo.set(id, false);
+      var out = unknownImage.has(id);
+      var info = labels.get(id);
+      if (!out && info && !hiddenBy.has(id)) {
+        var kids = info.children.filter(function (k) { return r.boxes.has(k); });
+        out = kids.some(waitsOnImage) &&
+          kids.every(function (k) { return hiddenBy.has(k) || isEmptied(k) || waitsOnImage(k); });
+      }
+      waitsMemo.set(id, out);
+      return out;
+    }
+    function contentSized(id, k) {
+      var m = resolved.styles.get(id);
+      var v = m && m.get(k);
+      return !v || String(v.value).trim() === 'auto';
+    }
+    function zeroExcused(id, box) {
+      if (!waitsOnImage(id)) return false;
+      return [['width', box.width], ['height', box.height]].every(function (a) {
+        return a[1] !== 0 || contentSized(id, a[0]);
+      });
+    }
+
     var collapsed = [], overflow = [], unindexed = [], hidden = [], emptied = [];
     r.boxes.forEach(function (box, id) {
       var info = labels.get(id);
@@ -452,7 +486,7 @@
                       origin: describeOrigin(doc, displayNone(by)) });
         return;                              // not laid out, so overflow cannot apply either
       }
-      if (box.width === 0 || box.height === 0) {
+      if ((box.width === 0 || box.height === 0) && !zeroExcused(id, box)) {
         if (isEmptied(id)) emptied.push({ id: id, type: info.type, name: info.name, box: box });
         else collapsed.push({ id: id, type: info.type, name: info.name, box: box });
       }
