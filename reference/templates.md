@@ -27,9 +27,11 @@ report says which. Both exit 1.
 with `slot="X"` goes into the element with `slot-name="X"`; another child goes
 into the first element marked `content-container`. A `slot` that the template
 does not declare is a console error in Unity, and the child goes to the content
-container. The report names it with the slots that exist, and the run exits 1.
+container. The report lists it alongside the available slots and exits with
+code 1.
 
 **Declare every template you use.** Unity drops an `Instance` whose `template`
-names no `<ui:Template>`, with all its children. Unity 6.7 does not read a
-`<ui:Template>` that has only `path=`; the instance shows the text
+does not match any `<ui:Template>`, along with all its children. A
+`<ui:Template>` that specifies only `path=` is not read by Unity 6.7 either;
+the instance shows the text
 `Unknown Template: 'X'`. Use `src=`.

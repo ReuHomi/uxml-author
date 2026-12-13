@@ -120,8 +120,8 @@ For every other report section, read `reference/report.md`.
 CSS habits give a layout that looks correct and is wrong. These eight do the most damage:
 
 1. `flex-direction` defaults to **`column`**, not `row`.
-2. `z-index` exists only from Unity 6.7 and stacks like CSS. Without it, sibling
-   order decides overlap, later on top.
+2. `z-index` is available only from Unity 6.7 onward and stacks like CSS.
+   Without it, overlap is determined by sibling order, with later elements on top.
 3. Sizing is always `border-box`.
 4. Margins do not collapse.
 5. There are no bare text nodes. Text is the `text` attribute of a `Label`.
