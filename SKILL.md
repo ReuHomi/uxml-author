@@ -282,7 +282,7 @@ is not the state the person meant, the rules hiding its children are where to
 look. An element with an explicit `width: 0` or `height: 0`, or with even one
 visible child, stays in *Collapsed*.
 
-`Measured on Unity 6000.0.40f1` lists values Unity measured differently on two
+`Differs between Unity versions` lists values Unity measured differently on two
 versions, such as a `Button` with no text on the editor theme. The preview draws
 one of them. It is not a problem and never changes the exit code; do not lead
 with it. A control that merely uses the theme's defaults raises nothing.
@@ -321,10 +321,16 @@ deliberately does not reach across that boundary.
 leaves the screen unstyled; an unresolved template leaves whole regions absent.
 The report says which, and both exit 1.
 
-**Slots are not drawn.** `slot-name` / `slot` are alive in Unity 6000.0.40f1 —
-measured, not assumed — but this version does not place slot children. They are
-reported instead of being dropped somewhere arbitrary, and they appear in *Not
-drawn by this version*, alongside the fallback controls.
+**Slots are placed as Unity 6.7 places them** (measured on 6000.7.0f1). A child
+with `slot="X"` goes into the template's element with `slot-name="X"`; any other
+child goes into the first element marked `content-container`. A `slot` the
+template does not declare is a console error in Unity, and the child goes to the
+content container: the report names it with the slots that exist, and it exits 1.
+
+**Declare every template you instantiate.** Unity drops an `Instance` whose
+`template` names no `<ui:Template>`, with all its children. A `<ui:Template>`
+that gives only `path=` is not read by Unity 6.7 either: the instance shows the
+text `Unknown Template: 'X'`. Use `src=`.
 
 ## USS is not CSS
 
@@ -332,7 +338,8 @@ Writing UXML with CSS reflexes fails quietly — the layout is plausible and
 wrong. These eight cause the most damage:
 
 1. `flex-direction` defaults to **`column`**, not `row`.
-2. There is no `z-index`. Overlap is decided by sibling order.
+2. `z-index` exists only from Unity 6.7 and stacks like CSS. Without it, overlap
+   is decided by sibling order, later on top.
 3. Sizing is always `border-box`.
 4. Margins do not collapse.
 5. There are no bare text nodes. Text is the `text` attribute of a `Label`.

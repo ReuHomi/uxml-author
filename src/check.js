@@ -338,19 +338,18 @@
     // cannot act on it, so counting it as a problem would fail a correct screen. It gets
     // its own channel and never reaches the exit code.
     //
-    // Two of the template diagnostics belong in channels that already exist,
-    // and putting them in `other` would have been wrong in opposite directions:
+    // One template diagnostic belongs in a channel that already exists:
     //
-    //   template-slot-unsupported — content that is invisible here and present
-    //     in Unity. That is exactly what `unsupported` means; it is a trace, not
-    //     a defect in the document.
     //   package-path-not-searched — a standing constraint of this renderer, true
     //     on every run that touches such a path. `versionDependent` exists for
     //     conditions that are always on, because a signal that never varies
     //     carries nothing and would make the exit code permanently 1.
     //
     // Everything else template-related IS a defect the author can act on, so it
-    // stays in `other` and reaches the exit code.
+    // stays in `other` and reaches the exit code. That now includes
+    // template-slot-unsupported: since core 0.9.0 slots are placed, and the
+    // warning means a `slot` the template does not declare (invalid-value), which
+    // Unity 6000.7.0f1 logs as an error.
     //   duplicate-name-in-tree — the UNAVOIDABLE consequence of instantiating one
     //     template more than once, and correct UXML. Failing on it would fail
     //     every assembled screen, which is precisely the kind of file this
@@ -368,7 +367,7 @@
         versionDependent = channels.versionDependent, repeatedNames = channels.repeatedNames,
         other = channels.other;
 
-    // A control or slot the preview does not draw is height 0 by construction,
+    // A control the preview does not draw is height 0 by construction,
     // so its node is not also counted as collapsed. A property it does not
     // draw says nothing about the element's size, so it excludes nothing.
     var excluded = new Set();

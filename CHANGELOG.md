@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased — uxml-preview 0.9.0
+
+Prepares the move to uxml-preview 0.9.0, whose reference is Unity 6.7
+(6000.7.0f1). The bundled core is regenerated when 0.9.0 is published; until
+then `src/core.bundle.js` is still 0.7.1, and five cases fail against it
+(grid, the font message, three slot cases).
+
+### Behaviour changes
+
+- **Slots are placed.** A `slot` child goes into the element with that
+  `slot-name`, others into the first `content-container`, as measured on Unity
+  6000.7.0f1. A declared slot is no longer listed under *Not drawn by this
+  preview*. A `slot` the template does not declare exits 1 (it was 0): Unity
+  logs an error for it, and the report names the slots that exist.
+- **`display: grid` exits 3** (it was 1). Unity 6.7 accepts it; the core lays it
+  out as flex and says so, so it is a layout gap, not a defect.
+- **The report section for version-dependent values is called "Differs between
+  Unity versions"** (it named 6000.0.40f1). Since 0.9.0 the core also lists
+  values that differ between 6.3 and 6.7 there.
+
+### Documents
+
+- SKILL.md: slots, undeclared templates and `path=`, and `z-index` follow Unity
+  6.7.
+
 ## 0.3.0 — 2026-10-22
 
 Moves to uxml-preview 0.7.1: Unity's runtime theme by default, fifteen drawn

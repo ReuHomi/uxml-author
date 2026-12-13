@@ -13,7 +13,7 @@ way proves nothing.
 | Suite | Guards |
 | --- | --- |
 | `conditions` | painting, the collapse channel and what it must not swallow (hidden, emptied), injected images, multi-sheet resolution; the theme passed to the core and the theme reported; font-fallback and rich text as layout gaps; what SKILL.md says the core draws (section N), run against the core |
-| `exitcodes` | 0, 1, 2 and 3 stay distinguishable and rank 2 over 1 over 3, including a simulated missing `happy-dom`; 3 for an over-budget image and for a property the preview does not lay out; warnings sorted by the core's `reason` (a `text-shadow` screen 0, `-unity-text-auto-size` 3, `aspect-ratio` 0 because the core lays it out, a Hangul Label 3, `colour` 1); the job's theme, the report's first line and the page agreeing on the theme drawn, and the page's backdrop following it; assembled screens, a mistyped `element-name`, a missing template, a cyclic graph, slots, package paths |
+| `exitcodes` | 0, 1, 2 and 3 stay distinguishable and rank 2 over 1 over 3, including a simulated missing `happy-dom`; 3 for an over-budget image and for a property the preview does not lay out; warnings sorted by the core's `reason` (a `text-shadow` screen 0, `-unity-text-auto-size` 3, `aspect-ratio` 0 because the core lays it out, a Hangul Label 3, `colour` 1); the job's theme, the report's first line and the page agreeing on the theme drawn, and the page's backdrop following it; assembled screens, a mistyped `element-name`, a missing template, a cyclic graph, a declared slot passing and an undeclared one failing, package paths |
 | `binding` | determinism, name retirement, renames, the untouched logic file, a repeated name refused before anything is written |
 | `docs` | SKILL.md still describes the code it ships with, including the controls it calls drawn or not drawn (read off the core, not kept as a list here) and the documented theme |
 
@@ -68,9 +68,9 @@ Notable mutations, and what would slip past without them:
   fixture where the middle document is reached by a path that needs no folding —
   the raw URL and the folded key are the same string there, and the mutation
   passes. The fixture that proves this has to nest three deep.
-- **classify `template-slot-unsupported` or `package-path-not-searched` as an
-  ordinary problem** — the exit code goes to 1 on screens that are correct, and a
-  signal that is always on stops carrying anything.
+- **classify `package-path-not-searched` as an ordinary problem** — the exit
+  code goes to 1 on screens that are correct, and a signal that is always on
+  stops carrying anything.
 - **classify `duplicate-name-in-tree` as a problem** — every screen assembled
   from a template used twice fails the gate, which is the exact category of file
   this version exists to open.
