@@ -1,0 +1,54 @@
+/* An agent chat session: conversation on the left, the preview page on the right.
+   An original palette (warm paper, ink, sage accent); not any product's UI. */
+html, body { margin: 0; background: #ece8e1; }
+#stage { position: relative; width: 1200px; height: 675px; overflow: hidden; background: #ece8e1;
+  font-family: 'PromoInter', sans-serif; color: #26241f; }
+.bar { position: absolute; left: 0; right: 0; top: 0; height: 44px; display: flex; align-items: center; padding: 0 22px;
+  border-bottom: 1px solid #ddd7cc; background: #f4f1eb; font-size: 13px; }
+.bar .dot { width: 9px; height: 9px; border-radius: 50%; background: #5b8f7b; margin-right: 10px; }
+.bar .title { font-weight: 600; }
+.bar .skill { margin-left: 10px; padding: 2px 9px; border-radius: 999px; background: #e3ece7; color: #3f6f5e; font-size: 11.5px; }
+.bar .right { margin-left: auto; color: #8a8478; font-size: 12px; }
+
+.chat { position: absolute; left: 0; top: 44px; width: 590px; bottom: 0; background: #f4f1eb; border-right: 1px solid #ddd7cc; overflow: hidden; }
+.log { position: absolute; left: 26px; right: 26px; top: 18px; }
+.msg { margin-bottom: 14px; font-size: 13.5px; line-height: 20px; }
+.user { display: flex; justify-content: flex-end; }
+.user .bubble { max-width: 400px; background: #2f3a36; color: #f4f1eb; padding: 9px 13px; border-radius: 14px 14px 4px 14px; }
+.agent { display: flex; gap: 10px; }
+.agent .av { flex: none; width: 22px; height: 22px; border-radius: 7px; background: #5b8f7b; margin-top: 1px;
+  display: flex; align-items: center; justify-content: center; color: #f4f1eb; font-size: 12px; font-weight: 600; }
+.agent .text { flex: 1; }
+.tool { margin: 0 0 10px 32px; border: 1px solid #ddd7cc; border-radius: 9px; background: #fbfaf7; overflow: hidden; }
+.tool .head { display: flex; align-items: center; gap: 8px; padding: 7px 11px; font-size: 12.5px; }
+.tool .icon { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #c8c1b4; box-sizing: border-box; }
+.tool .icon.run { border-color: #5b8f7b; border-right-color: transparent; }
+.tool .icon.ok { background: #5b8f7b; border-color: #5b8f7b; }
+.tool .icon.fail { background: #c4573f; border-color: #c4573f; }
+.tool .name { font-weight: 600; }
+.tool .arg { color: #8a8478; font: 11.5px 'PromoMono', monospace; }
+.tool .code { margin-left: auto; font: 11px 'PromoMono', monospace; padding: 1px 7px; border-radius: 5px; }
+.tool .code.ok { background: #e3ece7; color: #3f6f5e; } .tool .code.fail { background: #f6e1da; color: #a6432d; }
+.tool .body { border-top: 1px solid #ece7de; padding: 7px 11px 8px; font: 11px/16px 'PromoMono', monospace; color: #514c43; white-space: pre-wrap; }
+.body .bad { color: #a6432d; } .body .good { color: #3f6f5e; } .body .del { color: #a6432d; background: #f8ebe6; } .body .add { color: #3f6f5e; background: #e8f0ec; } .body .dim { color: #9a9488; }
+
+.composer { position: absolute; left: 22px; right: 22px; bottom: 16px; height: 44px; border: 1px solid #d6cfc2; border-radius: 12px; background: #fffdf9;
+  display: flex; align-items: center; padding: 0 12px; font-size: 13.5px; color: #26241f; }
+.composer .ph { color: #a39c8f; }
+.composer .send { margin-left: auto; width: 26px; height: 26px; border-radius: 8px; background: #d6cfc2; }
+.composer .send.on { background: #2f3a36; }
+.cursor { display: inline-block; width: 1.5px; height: 16px; background: #26241f; vertical-align: -3px; margin-left: 1px; }
+
+.pane { position: absolute; left: 590px; right: 0; top: 44px; bottom: 0; background: #e6e1d8; }
+.pane .ptabs { height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 14px; font-size: 12px; color: #8a8478; }
+.pane .ptab { padding: 5px 10px; border-radius: 7px; }
+.pane .ptab.on { background: #f4f1eb; color: #26241f; }
+.view { position: absolute; left: 14px; right: 14px; top: 38px; bottom: 14px; border-radius: 10px; overflow: hidden; background: #f7f7f5; border: 1px solid #d6cfc2; }
+.view iframe { position: absolute; left: 0; top: 0; width: 880px; height: 800px; border: 0; transform-origin: 0 0; transform: scale(0.65); background: #f7f7f5; }
+.view .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #a39c8f; font-size: 13px; }
+
+.end { position: absolute; inset: 0; background: #ece8e1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.end .big { font-size: 52px; font-weight: 600; letter-spacing: -1px; }
+.end .pill { margin-top: 10px; padding: 4px 12px; border-radius: 999px; background: #e3ece7; color: #3f6f5e; font-size: 14px; }
+.end .line { margin-top: 18px; font-size: 16px; color: #4b463d; }
+.end .feat { margin-top: 8px; font-size: 13px; color: #8a8478; }

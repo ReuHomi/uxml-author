@@ -1,6 +1,6 @@
 // Each condition is a claim plus the mutation that would break it.
 // A condition whose mutation still passes is not a condition.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -653,8 +653,13 @@ section('L — warnings are sorted by what the core says they are about');
   const font = one('#P { font-family: Arial; }');
   const fw = font.other.find((w) => w.subject && w.subject.property === 'font-family');
   expect(fw && /write -unity-font-definition instead/.test(C.describeDefect(fw)), 'font-family → a defect that names the USS property to write: ' + (fw && C.describeDefect(fw)));
+  // display: grid is a value Unity 6.7 accepts (experimental, behind a project setting) and the
+  // core lays it out as flex: not-rendered with affectsLayout (core 0.9.0, registry 6.7 table).
   const grid = one('#P { display: grid; }');
-  expect(has(grid.other, 'display') && C.judge(grid, {}).code === 1, 'display: grid (invalid-value) → a defect, code 1');
+  expect(has(grid.layoutGaps, 'display') && !has(grid.other, 'display') && C.judge(grid, {}).code === 3,
+    'display: grid (not-rendered, affectsLayout, Unity 6.7+) → a layout gap, code 3, not a defect');
+  const wide = one('#P { width: wide; }');
+  expect(has(wide.other, 'width') && C.judge(wide, {}).code === 1, 'width: wide (invalid-value) → a defect, code 1');
   const root = one(':root { width: 380px; }');
   expect(root.matchesUnity.some((w) => w.subject && w.subject.selector === ':root') && C.judge(root, {}).code === 0,
     ':root (matches-unity) → listed as nothing to do, code 0');
@@ -830,7 +835,9 @@ section('N — what SKILL.md says the core draws, run against the core');
   // tested by making each half wrong in turn; a half that can be broken without the check
   // noticing is not guarding anything.
   const C = loadCheck();
-  const SKILL = readFileSync(root + 'SKILL.md', 'utf8');
+  const SKILL = [readFileSync(root + 'SKILL.md', 'utf8'),
+    ...readdirSync(root + 'reference').filter((f) => f.endsWith('.md')).sort()
+      .map((f) => readFileSync(root + 'reference/' + f, 'utf8'))].join('\n\n');
   const paint = (body, extra = {}) => {
     const el = stage();
     const r = C.run(core, el, { uxml: `<ui:UXML xmlns:ui="UnityEngine.UIElements">${body}</ui:UXML>`, panel: PANEL, ...extra });

@@ -459,7 +459,7 @@ console.log('\nwhat the core says a warning is about decides the exit code');
   const HINT = /-unity-font-definition removes this warning; this preview cannot load font assets/;
   const han = runJob(screen('Hangul', '', '<ui:Label name="Title" text="한글" />'));
   expect(han.code === 3, `a Hangul Label in the default font → 3, not 1 (got ${han.code})`);
-  expect(/not laid out by this preview \(1\)[\s\S]*-unity-font-definition: The runtime default font \(NotInter-Regular\) has no glyphs for Hangul/.test(han.out) && HINT.test(han.out),
+  expect(/not laid out by this preview \(1\)[\s\S]*-unity-font-definition: The runtime default font \(Arial SDF\) has no glyphs for Hangul/.test(han.out) && HINT.test(han.out),
     'and the report gives the core\'s words, then the one line about setting the font');
   const ph = pageOf('w-Hangul');
   expect(/^Incomplete preview/.test(ph.verdict) && ph.channels['Not laid out by this preview'].count === 1 && HINT.test(ph.channels['Not laid out by this preview'].items.join(' ')),
@@ -701,13 +701,15 @@ console.log('\nassembled screens — more than one file behind one panel');
   expect(!/did not settle after/.test(c),
     'and the prefetch settled — the cycle is the renderer\'s to name, not a spin here');
   expect(/template-cycle/.test(c), 'and the cycle is named');
-  // Two template diagnostics deliberately do NOT reach the exit code, and both
-  // decisions are easy to reverse by accident, so each has a case.
+  // A package path this renderer does not search is true on every run that touches
+  // one; a signal that never varies would pin the exit code at 1 and stop meaning
+  // anything, so it deliberately does NOT reach the exit code.
   //
-  // A slot child is content that is invisible here and present in Unity — the
-  // same thing `unsupported` has always meant. A package path this renderer does
-  // not search is true on every run that touches one; a signal that never varies
-  // would pin the exit code at 1 and stop meaning anything.
+  // Slots changed with core 0.9.0, which places them by Unity 6000.7.0f1 dumps
+  // (core probes-0.9.0/g-template-slots, m2/g-template-slots.json): a `slot` child
+  // goes into the element with that `slot-name`; an unknown slot is a console error
+  // in Unity and the child goes to the content container. So a declared slot is no
+  // warning at all, and an unknown one is a defect the author can fix.
   writeFileSync(TMP + 'asm/Parts/Slotted.uxml',
     `<ui:UXML xmlns:ui="UnityEngine.UIElements">
      <ui:VisualElement name="win" style="width: 100px; height: 60px;"><ui:VisualElement slot-name="body" /></ui:VisualElement></ui:UXML>`);
@@ -720,11 +722,44 @@ console.log('\nassembled screens — more than one file behind one panel');
   let sl = '';
   try { sl = execFileSync('node', [ROOT + 'scripts/preview.mjs', slot], { encoding: 'utf8' }); }
   catch (e) { sl = (e.stdout || '') + (e.stderr || ''); }
-  expect(/slot/.test(sl), 'a slot is reported');
-  expect(/slot/.test(sl.split('assets not yet present')[0].split('not drawn by this preview')[1] || ''),
-    'in the section for things invisible here and present in Unity');
-  expect(exitOf(slot) === 0,
-    'and it does not fail the screen — the same standing the fallback controls have');
+  expect(!/slot/i.test(sl.split('assets not yet present')[0].split('not drawn by this preview')[1] || '') && exitOf(slot) === 0,
+    'a slot the template declares is placed, not reported as not drawn, and the screen passes');
+  writeFileSync(TMP + 'asm/SlotTypo.uxml',
+    `<ui:UXML xmlns:ui="UnityEngine.UIElements"><Style src="Styles/Main.uss" />
+     <ui:Template name="W" src="Parts/Slotted.uxml" />
+     <ui:VisualElement name="Panel"><ui:Instance template="W" name="w">
+       <ui:Label name="filling" slot="bdy" text="hi" /></ui:Instance></ui:VisualElement></ui:UXML>`);
+  const slotTypo = job('asmslottypo', { uxml: 'asm/SlotTypo.uxml', panel: { width: 480, height: 320 } });
+  let st = '';
+  try { st = execFileSync('node', [ROOT + 'scripts/preview.mjs', slotTypo], { encoding: 'utf8' }); }
+  catch (e) { st = (e.stdout || '') + (e.stderr || ''); }
+  expect(/Slot 'bdy' was not found/.test(st) && /body/.test(st.split("Slot 'bdy'")[1] || ''),
+    'a slot the template does not declare is named, with the slots that exist');
+  expect(exitOf(slotTypo) === 1, 'and it fails the screen — Unity logs an error for it');
+  // A declared template written directly in a slot (integration review, 2026-12-13).
+  // Against the 0.7.1 bundle the CLI called the declared template undeclared. Core
+  // 0.9.0 expands it, and follows Unity 6000.7.0f1 (core m2/g-slot-instance.json):
+  // when an Instance's children hold another expanded Instance, Unity finds none of
+  // the outer template's slots, logs `Slot 'body' was not found. Existing slots: `
+  // with an empty list, and the child goes to the content container.
+  writeFileSync(TMP + 'asm/Parts/Badge.uxml',
+    `<ui:UXML xmlns:ui="UnityEngine.UIElements">
+     <ui:VisualElement name="leaf" style="width: 70px; height: 24px;" /></ui:UXML>`);
+  writeFileSync(TMP + 'asm/SlotInst.uxml',
+    `<ui:UXML xmlns:ui="UnityEngine.UIElements"><Style src="Styles/Main.uss" />
+     <ui:Template name="W" src="Parts/Slotted.uxml" />
+     <ui:Template name="B" src="Parts/Badge.uxml" />
+     <ui:VisualElement name="Panel"><ui:Instance template="W" name="w">
+       <ui:Instance template="B" slot="body" name="badge" /></ui:Instance></ui:VisualElement></ui:UXML>`);
+  const slotInst = job('asmslotinst', { uxml: 'asm/SlotInst.uxml', panel: { width: 480, height: 320 } });
+  let si = '';
+  try { si = execFileSync('node', [ROOT + 'scripts/preview.mjs', slotInst], { encoding: 'utf8' }); }
+  catch (e) { si = (e.stdout || '') + (e.stderr || ''); }
+  expect(!/not declared|template-not-declared/i.test(si),
+    'a declared template in a slot is not reported as undeclared');
+  expect(/Slot 'body' was not found\. Existing slots: *$/m.test(si),
+    'Unity\'s error for it is reported, with an empty slot list');
+  expect(exitOf(slotInst) === 1, 'and it fails the screen — Unity logs an error for it');
 
   writeFileSync(TMP + 'asm/Pkg.uxml',
     `<ui:UXML xmlns:ui="UnityEngine.UIElements"><Style src="Styles/Main.uss" />

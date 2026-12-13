@@ -318,8 +318,11 @@
       ),
       resolveAsset: function (path) {
         if (Object.prototype.hasOwnProperty.call(assets, path)) {
-          injected.push(path);
-          return assets[path];
+          // A refused SVG (prepareSvg's { ok: false }) goes to the core, which warns
+          // with its reason; nothing of it is drawn, so it is not "supplied".
+          var value = assets[path];
+          if (!(value && typeof value === 'object' && value.ok === false)) injected.push(path);
+          return value;
         }
         return null;
       },
@@ -338,19 +341,18 @@
     // cannot act on it, so counting it as a problem would fail a correct screen. It gets
     // its own channel and never reaches the exit code.
     //
-    // Two of the template diagnostics belong in channels that already exist,
-    // and putting them in `other` would have been wrong in opposite directions:
+    // One template diagnostic belongs in a channel that already exists:
     //
-    //   template-slot-unsupported — content that is invisible here and present
-    //     in Unity. That is exactly what `unsupported` means; it is a trace, not
-    //     a defect in the document.
     //   package-path-not-searched — a standing constraint of this renderer, true
     //     on every run that touches such a path. `versionDependent` exists for
     //     conditions that are always on, because a signal that never varies
     //     carries nothing and would make the exit code permanently 1.
     //
     // Everything else template-related IS a defect the author can act on, so it
-    // stays in `other` and reaches the exit code.
+    // stays in `other` and reaches the exit code. That now includes
+    // template-slot-unsupported: since core 0.9.0 slots are placed, and the
+    // warning means a `slot` the template does not declare (invalid-value), which
+    // Unity 6000.7.0f1 logs as an error.
     //   duplicate-name-in-tree — the UNAVOIDABLE consequence of instantiating one
     //     template more than once, and correct UXML. Failing on it would fail
     //     every assembled screen, which is precisely the kind of file this
@@ -368,12 +370,24 @@
         versionDependent = channels.versionDependent, repeatedNames = channels.repeatedNames,
         other = channels.other;
 
-    // A control or slot the preview does not draw is height 0 by construction,
+    // A control the preview does not draw is height 0 by construction,
     // so its node is not also counted as collapsed. A property it does not
     // draw says nothing about the element's size, so it excludes nothing.
     var excluded = new Set();
     unsupported.forEach(function (w) {
       if (w.node != null && (!w.subject || w.subject.kind === 'control')) excluded.add(w.node);
+    });
+    // An Image whose own picture this preview could not size: the core warns on
+    // its `source` or `--unity-image` that the intrinsic size is unavailable (no
+    // image, an image over the budget, a refused SVG). Unity sizes it from the
+    // imported asset. So a zero on an axis that its USS leaves to content is the
+    // preview's, not the document's; the layout-gap line already names it. The
+    // node is not excluded: an explicit 0 and an overflow on a known axis are
+    // the same with any file, so they stay defects (integration audit A1).
+    var unknownImage = new Set();
+    channels.layoutGaps.forEach(function (w) {
+      var p = w.subject && w.subject.kind === 'property' && w.subject.property;
+      if (w.node != null && (p === 'source' || p === '--unity-image')) unknownImage.add(w.node);
     });
 
     // Two different things used to share one `return` here, and only one of them
@@ -427,6 +441,56 @@
       return out;
     }
 
+    // Waits on an image of unknown size: the image itself, or an element whose
+    // laid-out children are all hidden, emptied or waiting, at least one of them
+    // waiting. Such an element's size on an axis that its USS leaves to content
+    // comes from the image, so a zero there is excused too (integration audit A2).
+    // The excuse is per axis, never per node: an explicit 0 or an overflow on the
+    // element itself stays a defect.
+    var waitsMemo = new Map();
+    function waitsOnImage(id) {
+      if (waitsMemo.has(id)) return waitsMemo.get(id);
+      waitsMemo.set(id, false);
+      var out = unknownImage.has(id);
+      var info = labels.get(id);
+      if (!out && info && !hiddenBy.has(id)) {
+        var kids = info.children.filter(function (k) { return r.boxes.has(k); });
+        out = kids.some(waitsOnImage) &&
+          kids.every(function (k) { return hiddenBy.has(k) || isEmptied(k) || waitsOnImage(k); });
+      }
+      waitsMemo.set(id, out);
+      return out;
+    }
+    // An axis is left to content only when no USS on the element fixes it: not
+    // its width/height, not a zero max-width/max-height, and not flex-basis on
+    // the parent's main axis (USS: flex-direction defaults to column). A zero
+    // that one of these gives is the same with any file (re-audit, 2026-12-14).
+    function styleValue(id, k) {
+      var m = resolved.styles.get(id);
+      var v = m && m.get(k);
+      return v ? String(v.value).trim() : null;
+    }
+    function contentSized(id, k) {
+      var v = styleValue(id, k);
+      if (v !== null && v !== 'auto') return false;
+      var max = styleValue(id, k === 'width' ? 'max-width' : 'max-height');
+      if (max !== null && EXPLICIT_ZERO.test(max)) return false;
+      var basis = styleValue(id, 'flex-basis');
+      if (basis !== null && basis !== 'auto') {
+        var info = labels.get(id);
+        var dir = info && info.parent != null ? styleValue(info.parent, 'flex-direction') : null;
+        var main = dir === 'row' || dir === 'row-reverse' ? 'width' : 'height';
+        if (k === main) return false;
+      }
+      return true;
+    }
+    function zeroExcused(id, box) {
+      if (!waitsOnImage(id)) return false;
+      return [['width', box.width], ['height', box.height]].every(function (a) {
+        return a[1] !== 0 || contentSized(id, a[0]);
+      });
+    }
+
     var collapsed = [], overflow = [], unindexed = [], hidden = [], emptied = [];
     r.boxes.forEach(function (box, id) {
       var info = labels.get(id);
@@ -440,7 +504,7 @@
                       origin: describeOrigin(doc, displayNone(by)) });
         return;                              // not laid out, so overflow cannot apply either
       }
-      if (box.width === 0 || box.height === 0) {
+      if ((box.width === 0 || box.height === 0) && !zeroExcused(id, box)) {
         if (isEmptied(id)) emptied.push({ id: id, type: info.type, name: info.name, box: box });
         else collapsed.push({ id: id, type: info.type, name: info.name, box: box });
       }

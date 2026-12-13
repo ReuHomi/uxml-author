@@ -7,7 +7,7 @@
     {
       "name": "uxml-author",
       "displayName": "UXML Author",
-      "description": "Design Unity UI Toolkit screens from a description or a sketch, check the layout headlessly, and hand over a self-contained HTML preview that reports what it could not draw.",
+      "description": "Writes Unity UI Toolkit screens (.uxml and .uss), checks the layout with Yoga, the engine Unity uses, and makes a self-contained HTML preview and a C# binding draft without opening Unity. UI Toolkit only: not for uGUI or IMGUI.",
       "source": "./",
       "category": "development",
       "tags": ["unity", "ui-toolkit", "uxml", "uss", "game-development"]

@@ -1,5 +1,65 @@
 # Changelog
 
+## Unreleased — uxml-preview 0.9.0
+
+Moves to uxml-preview 0.9.0, which uses Unity 6.7 (6000.7.0f1) as its reference.
+`src/core.bundle.js` is regenerated from the published `uxml-preview@0.9.0`.
+
+### Behaviour changes
+
+- **Slots are placed.** A `slot` child goes into the element with that
+  `slot-name`, others into the first `content-container`, as measured on Unity
+  6000.7.0f1. A declared slot is no longer listed under *Not drawn by this
+  preview*. A `slot` the template does not declare exits 1 (it was 0): Unity
+  logs an error for it, and the report names the slots that exist.
+- **A declared template written directly in a slot is expanded.** Before, it
+  was dropped and the screen passed. Now Unity's behaviour applies: when an
+  `Instance` holds another `Instance` (even inside a wrapper), Unity finds none of the outer
+  template's slots, logs `Slot '<name>' was not found` with an empty list and
+  puts the child in the content container. The run exits 1.
+- **`display: grid` exits 3** (it was 1). Unity 6.7 accepts it; the core lays it
+  out as flex and says so, so it is a layout gap, not a defect.
+- **An SVG in `assets` goes through the core's `prepareSvg`.** Before, the raw
+  file was embedded as a data URL, the core received no natural size and a correct
+  `<ui:Image source="icon.svg"/>` collapsed to 0 and exited 1. Now the page and
+  the headless check get the same prepared result: an accepted icon keeps its
+  natural size (32 x 16 stays 32 x 16; `width: 64px` alone gives 64 x 16, as
+  measured in Unity 6000.7.0f1), and a refused file is reported with the core's
+  reason, is not listed as supplied and triggers exit 3 when its size is
+  unknown. The
+  budget still counts the bytes on disk.
+- **A `<ui:Image>` whose picture is missing from the preview is no longer
+  "collapsed".** The core reports its size as unknown (a layout gap, exit 3);
+  Unity sizes it from the picture. Only a zero on an axis that the USS leaves
+  to the picture is excused on both the image and any parent sized only by it.
+  An explicit `width: 0` or `height: 0`, or an overflow on a known axis, still
+  triggers exit 1.
+- **The report section for version-dependent values is called "Differs between
+  Unity versions"** (it named 6000.0.40f1). Since 0.9.0 the core also lists
+  values that differ between 6.3 and 6.7 there.
+
+### Documents
+
+- SKILL.md: slots, undeclared templates and `path=`, and `z-index` follow Unity
+  6.7.
+- SKILL.md is now split. It keeps the rules, the loop, the exit codes, and the
+  warning rules (about 7,600 characters, down from 22,000). Job options, report
+  sections, templates, and the C# side are in `reference/`, read only when a
+  task needs them. Claude Code keeps only the first 5,000 tokens of a skill
+  after a conversation is compacted; the old file exceeded that limit, and its
+  last sections held the rules on renames and the contract.
+- The rules that apply for a full task are in one list near the top.
+- The description names UI Toolkit only. Requests for uGUI, IMGUI or work in
+  the Unity editor are not for this skill.
+- The commands use `${CLAUDE_SKILL_DIR}`, and `allowed-tools` allows the two
+  scripts, so a run does not ask for permission each time.
+- The renderer's documents are linked by full URL.
+- Node.js 20 or later is required: the locked `happy-dom` 20.11.2 needs it
+  (the README said 18).
+- SKILL.md no longer lists the bundle's size in bytes and lines. Instead, the
+  tests check the version stamp and the build hint, and verify that the bundle
+  exports what the code calls (`prepareSvg` included).
+
 ## 0.3.0 — 2026-10-22
 
 Moves to uxml-preview 0.7.1: Unity's runtime theme by default, fifteen drawn
