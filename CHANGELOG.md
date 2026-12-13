@@ -3,10 +3,10 @@
 ## Unreleased — uxml-preview 0.9.0
 
 Prepares the move to uxml-preview 0.9.0, whose reference is Unity 6.7
-(6000.7.0f1). The bundled core is regenerated when 0.9.0 is published; until
-then `src/core.bundle.js` is still 0.7.1, and these fail against it: five
-cases (grid, the font message, three slot cases), the `prepareSvg` export in
-`tests/docs.mjs`, and `tests/svg.mjs`, where an SVG asset stops the run with
+(6000.7.0f1). The bundled core will be regenerated when 0.9.0 is published;
+until then `src/core.bundle.js` is still 0.7.1. These fail against it: the
+`prepareSvg` export in `tests/docs.mjs`, five cases (grid, the font message,
+three slot cases) and `tests/svg.mjs`, where an SVG asset stops the run with
 code 2 because the 0.7.1 core has no `prepareSvg`. Against a bundle built from
 the 0.9.0 candidate, all suites pass except the build-script version hint.
 
@@ -20,14 +20,15 @@ the 0.9.0 candidate, all suites pass except the build-script version hint.
 - **`display: grid` exits 3** (it was 1). Unity 6.7 accepts it; the core lays it
   out as flex and says so, so it is a layout gap, not a defect.
 - **An SVG in `assets` goes through the core's `prepareSvg`.** Before, the raw
-  file was embedded as a data URL, the core got no natural size, and a correct
+  file was embedded as a data URL, the core received no natural size and a correct
   `<ui:Image source="icon.svg"/>` collapsed to 0 and exited 1. Now the page and
-  the headless check get the same prepared result: an accepted icon has its
+  the headless check get the same prepared result: an accepted icon keeps its
   natural size (32 x 16 stays 32 x 16; `width: 64px` alone gives 64 x 16, as
-  Unity 6000.7.0f1 measured), and a refused file is reported with the core's
-  reason, is not listed as supplied, and exits 3 when its size is unknown. The
+  measured in Unity 6000.7.0f1), and a refused file is reported with the core's
+  reason, is not listed as supplied and triggers exit 3 when its size is
+  unknown. The
   budget still counts the bytes on disk.
-- **An `<ui:Image>` whose picture the preview does not have is no longer
+- **A `<ui:Image>` whose picture is missing from the preview is no longer
   "collapsed".** The core reports its size as unknown (a layout gap, exit 3);
   Unity sizes it from the picture.
 - **The report section for version-dependent values is called "Differs between
@@ -52,8 +53,8 @@ the 0.9.0 candidate, all suites pass except the build-script version hint.
 - The renderer's documents are linked by full URL.
 - Node.js 20 or later is required: the locked `happy-dom` 20.11.2 needs it
   (the README said 18).
-- SKILL.md no longer gives the bundle's size in bytes and lines. The tests
-  check the version stamp and the build hint instead, and that the bundle
+- SKILL.md no longer lists the bundle's size in bytes and lines. Instead, the
+  tests check the version stamp and the build hint, and verify that the bundle
   exports what the code calls (`prepareSvg` included).
 
 ## 0.3.0 — 2026-10-22
