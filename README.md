@@ -2,6 +2,8 @@
 
 **Design Unity UI Toolkit screens in a conversation, and see the layout before Unity does.**
 
+![An agent writes a Unity settings screen with uxml-author, checks it, fixes it and adds the C#](docs/media/uxml-author-promo.gif)
+
 Describe a screen — or hand over a sketch — and get `.uxml`, `.uss`, a C# scaffold,
 and a single HTML file you can open in any browser to see how it lays out. The
 layout comes from Yoga, the same engine UI Toolkit uses, so the geometry is not a
