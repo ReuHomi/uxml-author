@@ -149,7 +149,7 @@ distinct from the second, because "checked and found a problem" and "never
 checked" must not look alike to whatever reads the result. The preview adds
 `3`: it ran and found nothing wrong with the screen, but the preview may differ
 from Unity — an image was over the embed budget, a property that moves boxes in
-Unity was not laid out, or Hangul, Han, or Kana text used the default font,
+Unity was not laid out, or Hangul, Han or Kana text used the default font,
 which Unity replaces with a fallback font. Those parts need checking in Unity,
 but the document needs no edit. A problem outranks it. `bind-csharp` uses only `0`, `1` and `2`.
 
