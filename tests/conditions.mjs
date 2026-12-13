@@ -1,6 +1,6 @@
 // Each condition is a claim plus the mutation that would break it.
 // A condition whose mutation still passes is not a condition.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -835,7 +835,9 @@ section('N — what SKILL.md says the core draws, run against the core');
   // tested by making each half wrong in turn; a half that can be broken without the check
   // noticing is not guarding anything.
   const C = loadCheck();
-  const SKILL = readFileSync(root + 'SKILL.md', 'utf8');
+  const SKILL = [readFileSync(root + 'SKILL.md', 'utf8'),
+    ...readdirSync(root + 'reference').filter((f) => f.endsWith('.md')).sort()
+      .map((f) => readFileSync(root + 'reference/' + f, 'utf8'))].join('\n\n');
   const paint = (body, extra = {}) => {
     const el = stage();
     const r = C.run(core, el, { uxml: `<ui:UXML xmlns:ui="UnityEngine.UIElements">${body}</ui:UXML>`, panel: PANEL, ...extra });

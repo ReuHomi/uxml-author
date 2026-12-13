@@ -7,7 +7,11 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, existsSync
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const SKILL = readFileSync(ROOT + 'SKILL.md', 'utf8');
+// SKILL.md links the files in reference/, and the claims checked here may sit in
+// any of them. Read them as one text; the size check below keeps SKILL.md short.
+const ENTRY = readFileSync(ROOT + 'SKILL.md', 'utf8');
+const REFS = readdirSync(ROOT + 'reference').filter((f) => f.endsWith('.md')).sort();
+const SKILL = [ENTRY, ...REFS.map((f) => readFileSync(ROOT + 'reference/' + f, 'utf8'))].join('\n\n');
 const T = ROOT + 'tests/tmpdoc/';
 rmSync(T, { recursive: true, force: true });
 mkdirSync(T, { recursive: true });
@@ -25,6 +29,22 @@ function jsonBlocks() {
   return [...SKILL.matchAll(/```json\r?\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]));
 }
 
+section('SKILL.md stays short, keeps its rules first, and links every reference file');
+{
+  // Claude Code re-attaches only the first 5,000 tokens of a skill after compaction.
+  // 12,000 characters is about 3,000 tokens at 4 characters a token: room to grow, far from the cut.
+  const LIMIT = 12000;
+  const short = (t) => t.length <= LIMIT;
+  expect(short(ENTRY), `SKILL.md is ${ENTRY.length} characters, at most ${LIMIT}`);
+  expect(!short(ENTRY + ENTRY), 'mutation (the file doubled) → the size check fails');
+  const rulesFirst = (t) => { const i = t.indexOf('## Rules'); return i !== -1 && i < 2000; };
+  expect(rulesFirst(ENTRY), 'the Rules section is near the top of SKILL.md');
+  expect(!rulesFirst(ENTRY.replace('## Rules', '## Notes')), 'mutation (the section renamed) → the check fails');
+  const linked = (t) => REFS.length > 0 && REFS.every((f) => t.includes('reference/' + f));
+  expect(linked(ENTRY), 'SKILL.md links every file in reference/: ' + REFS.join(', '));
+  expect(!linked(ENTRY.split('reference/' + REFS[0]).join('')), 'mutation (one link removed) → the check fails');
+}
+
 section('the job files in the documentation are the job files the scripts read');
 {
   const blocks = jsonBlocks();
@@ -32,7 +52,10 @@ section('the job files in the documentation are the job files the scripts read')
   // Guarded rather than destructured straight away: when the count is wrong the
   // interesting thing is the count, and reading it off a stack trace is worse
   // than being told.
-  const [preview = {}, bind = {}, withStates = {}] = blocks;
+  // Found by their keys, not by their order: the examples are in more than one file.
+  const preview = blocks.find((b) => b.panel && !b.states) || {};
+  const bind = blocks.find((b) => b.className) || {};
+  const withStates = blocks.find((b) => b.states) || {};
   const pSrc = readFileSync(ROOT + 'scripts/preview.mjs', 'utf8');
   const bSrc = readFileSync(ROOT + 'scripts/bind-csharp.mjs', 'utf8');
   Object.keys(preview).forEach((k) =>
@@ -150,7 +173,7 @@ section('the exit codes are what the table says');
 
   // The rules an agent follows on a warning. Each is a sentence the model acts
   // on, so each is checked for by what it tells the model to do.
-  const rules = SKILL.slice(SKILL.indexOf('### What to do with a warning'));
+  const rules = SKILL.slice(SKILL.indexOf('## What to do with a warning'));
   expect(rules.length > 0 && /\*\*Not USS\*\*[\s\S]*fix it[\s\S]*what to write instead, use that/.test(rules), 'rule: not-uss is fixed, with the replacement when given');
   expect(/Never remove or change\s+correct USS to make a warning go away/.test(rules), 'rule: correct USS the preview does not draw is kept');
   expect(/\*\*Ignored here and in Unity\*\*: do nothing/.test(rules), 'rule: matches-unity needs nothing');
