@@ -34,7 +34,10 @@ import { fileURLToPath } from 'node:url';
 
 const tmp = mkdtempSync(join(tmpdir(), 'uxml-entry-'));
 const entry = join(tmp, 'entry.js');
-writeFileSync(entry, `import * as core from 'uxml-preview';\nglobalThis.UxmlCore = core;\n`);
+// prepareSvg is a separate entry of the core (uxml-preview/svg) and is bundled
+// into the same object, so preview.mjs prepares an SVG with the core it renders with.
+writeFileSync(entry, `import * as core from 'uxml-preview';\nimport { prepareSvg } from 'uxml-preview/svg';\n` +
+  `globalThis.UxmlCore = { ...core, prepareSvg };\n`);
 
 // The entry sits in the OS temp dir, so Node's usual "walk up from the importer"
 // never reaches this checkout's node_modules — resolution failed outright rather

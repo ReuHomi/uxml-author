@@ -27,6 +27,12 @@ source file is never changed. For a large background, set
 `"assetBudget": { "perFileMB": 8, "totalMB": 32 }`; one key alone is also
 correct. A value that is not a positive number stops the run with code 2.
 
+An `.svg` goes through the core's static SVG check before it is embedded. An
+accepted file gives the `<ui:Image>` its natural size, as in Unity. A refused
+file is not drawn; the report gives the core's reason (such as
+`unsafe: script`). With no size in the USS, the run then exits 3; with a size,
+the layout does not depend on the file.
+
 If you make a placeholder image, pass it through `assets` like a supplied file.
 The report then lists it as not in the project. Never let a placeholder show an
 asset as present when it is not.

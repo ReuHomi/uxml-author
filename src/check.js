@@ -318,8 +318,11 @@
       ),
       resolveAsset: function (path) {
         if (Object.prototype.hasOwnProperty.call(assets, path)) {
-          injected.push(path);
-          return assets[path];
+          // A refused SVG (prepareSvg's { ok: false }) goes to the core, which warns
+          // with its reason; nothing of it is drawn, so it is not "supplied".
+          var value = assets[path];
+          if (!(value && typeof value === 'object' && value.ok === false)) injected.push(path);
+          return value;
         }
         return null;
       },
@@ -373,6 +376,16 @@
     var excluded = new Set();
     unsupported.forEach(function (w) {
       if (w.node != null && (!w.subject || w.subject.kind === 'control')) excluded.add(w.node);
+    });
+    // The same for an Image whose own picture this preview could not size: the
+    // core warns on its `source` or `--unity-image` that the intrinsic size is
+    // unavailable (no image, an image over the budget, a refused SVG). Unity sizes
+    // it from the imported asset, so its zero size here is the preview's, not the
+    // document's. The layout-gap line already names it; a collapse would call a
+    // correct <ui:Image source="icon.svg"/> a defect.
+    channels.layoutGaps.forEach(function (w) {
+      var p = w.subject && w.subject.kind === 'property' && w.subject.property;
+      if (w.node != null && (p === 'source' || p === '--unity-image')) excluded.add(w.node);
     });
 
     // Two different things used to share one `return` here, and only one of them

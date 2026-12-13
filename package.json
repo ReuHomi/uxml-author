@@ -6,7 +6,7 @@
   "description": "Claude Skill: design Unity UI Toolkit screens and preview the layout without Unity",
   "license": "Apache-2.0",
   "scripts": {
-    "test": "node tests/conditions.mjs && node tests/exitcodes.mjs && node tests/binding.mjs && node tests/docs.mjs",
+    "test": "node tests/conditions.mjs && node tests/exitcodes.mjs && node tests/svg.mjs && node tests/binding.mjs && node tests/docs.mjs",
     "build:core": "node scripts/build-core-bundle.mjs"
   },
   "dependencies": {

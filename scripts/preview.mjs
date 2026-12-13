@@ -275,8 +275,25 @@ for (const [uxmlPath, file] of Object.entries(job.assets || {})) {
     over(`would bring the embedded total to ${mb(assetTotal + buf.length)}, over the ${budget.totalMB} MB total budget (${mb(assetTotal)} already embedded)`);
     continue;
   }
-  assetTotal += buf.length;
   const ext = abs.split('.').pop().toLowerCase();
+  if (ext === 'svg') {
+    // core docs/static-svg.md: the host reads the bytes and gives resolveAsset the
+    // result of prepareSvg, a refusal included. The core sizes the Image from it, as
+    // Unity sizes a VectorImage, or warns with the core's own reason. The raw file is
+    // never handed over: prepareSvg rebuilds the markup from the subset it permits.
+    // The same value goes into `input`, so the page and this gate judge one result.
+    if (typeof core.prepareSvg !== 'function') {
+      cannotRun('the bundled core has no prepareSvg, so ' + file + ' cannot be checked',
+        'src/core.bundle.js was built from a core before uxml-preview 0.9.0. Rebuild it with `npm run build:core`.');
+    }
+    let text = null;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { /* refused below */ }
+    const prepared = text === null ? { ok: false, reason: 'invalid', detail: 'not UTF-8' } : core.prepareSvg(text);
+    if (prepared.ok) assetTotal += buf.length;
+    assets[uxmlPath] = prepared;
+    continue;
+  }
+  assetTotal += buf.length;
   assets[uxmlPath] = `data:${MIME[ext] || 'application/octet-stream'};base64,${buf.toString('base64')}`;
 }
 

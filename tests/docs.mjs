@@ -436,18 +436,18 @@ section('no number is quoted without its unit');
 
   // Named one at a time rather than through a list kept somewhere: a list would
   // be a third place to forget.
-  for (const api of ['collectDependencies', 'expandTemplates', 'loadLayoutEngine', 'parse', 'render', 'serialize']) {
+  for (const api of ['collectDependencies', 'expandTemplates', 'loadLayoutEngine', 'parse', 'prepareSvg', 'render', 'serialize']) {
     expect(bundle.includes(api + ':'), `the bundle exports ${api}, which the code calls`);
   }
 
-  // SKILL.md tells the model how big the file it must not open is. A stale
-  // figure is how "166 KB minified" outlived the switch to an unminified build.
-  const said = SKILL.match(/build artifact of about\s+(\d+) KB \(([\d,]+) lines\)/);
-  const kb = bundle.length / 1024;
-  const lines = (bundle.match(/\n/g) || []).length;          // as `wc -l` counts
-  expect(!!said && Math.abs(Number(said[1]) - kb) <= kb * 0.05 &&
-         Number(said[2].replace(/,/g, '')) === lines,
-    `SKILL.md gives the bundle's real size: says ${said && said[1]} KB / ${said && said[2]} lines, is ${kb.toFixed(0)} KB / ${lines}`);
+  // SKILL.md tells the model not to open the bundle, and gives no size for it.
+  // A size is a figure that goes stale with every core bump ("166 KB minified"
+  // outlived the switch to an unminified build); the version stamp and the
+  // build-script hint above are what say which core this is.
+  const SIZE = /core\.bundle\.js`[^\n]*\n?[^\n]*\b\d[\d,]*\s*(KB|lines|bytes)\b/;
+  expect(!SIZE.test(SKILL), 'SKILL.md gives no size figure for the bundle');
+  expect(SIZE.test(SKILL.replace('large generated build artifact', 'generated build artifact of 296 KB')),
+    'mutation (a size figure added) → the check fails');
   expect(!/minified build artifact/.test(SKILL), 'and does not call it minified');
 
   expect(bundle.split('\n').length > 100,

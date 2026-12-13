@@ -56,7 +56,7 @@ cd ~/.claude/skills/uxml-author && npm install
 
 Start a fresh session afterwards — skill metadata is read once, at session start.
 
-**Requirements.** Node 18 or newer, on Windows, macOS or Linux. `happy-dom` is the only runtime dependency;
+**Requirements.** Node 20 or newer (the locked `happy-dom` 20 needs it), on Windows, macOS or Linux. `happy-dom` is the only runtime dependency;
 the renderer itself is committed as a single pre-built file, so there is nothing
 to compile and no Unity install involved.
 

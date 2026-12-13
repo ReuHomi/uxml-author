@@ -7,7 +7,7 @@ description: >
   the user wants a UI Toolkit screen made, changed, reviewed or previewed
   without opening Unity. Not for uGUI (Canvas), IMGUI or work inside the Unity
   Editor.
-compatibility: Requires Node.js 18 or later.
+compatibility: Requires Node.js 20 or later.
 allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/preview.mjs" *) Bash(node "${CLAUDE_SKILL_DIR}/scripts/bind-csharp.mjs" *)
 ---
 
@@ -31,8 +31,8 @@ These rules apply for the full task.
 - Do not show a preview without its open problems. Say every problem the report still shows.
 - Do not say that a result matches Unity when the exit code is 3 or 2.
 - Tell the person that the C# is a draft to review, not working code.
-- Never open `src/core.bundle.js`. It is a generated build artifact of about
-  296 KB (5,153 lines), with mangled names. Reading it gives you nothing.
+- Never open `src/core.bundle.js`. It is a large generated build artifact with
+  mangled names. Reading it gives you nothing.
 
 ## Before you start
 
@@ -111,7 +111,7 @@ Aim for a screen that is right in Unity, not for a report with no warnings.
 - **Ignored here and in Unity**: do nothing.
 - **Code 3**: do not say the result matches Unity. Name the parts the person
   must check in Unity.
-- **Collapsed to zero size**: fix it. Usually a `<ui:Image>` without a size.
+- **Collapsed to zero size**: fix it. Usually a container or an `<ui:Image>` without a size or an image.
 
 For every other report section, read `reference/report.md`.
 
@@ -129,7 +129,8 @@ CSS habits give a layout that looks correct and is wrong. These eight do the mos
 7. There are no `@keyframes`, only transitions.
 8. Default theme rules lose to author rules at all specificities.
 
-Give every `<ui:Image>` an explicit `width` and `height`.
+Give an `<ui:Image>` a `width` and `height`, or supply its image in `assets`.
+Unity sizes an Image from its picture; this preview can do that only for an image it has.
 
 For the full mapping, link these. Do not copy their tables:
 [uss-reference.md](https://github.com/ReuHomi/uxml-preview/blob/main/docs/uss-reference.md),
