@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — uxml-preview 0.9.0
+## 0.4.0 — 2026-12-14
 
 Moves to uxml-preview 0.9.0, which uses Unity 6.7 (6000.7.0f1) as its reference.
 `src/core.bundle.js` is regenerated from the published `uxml-preview@0.9.0`.
