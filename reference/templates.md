@@ -34,7 +34,7 @@ code 1.
 `Instance` hold another `Instance`, directly or inside a wrapper element, Unity
 finds none of the outer template's slots. Each slot child goes to the content container, and Unity logs
 `Slot 'X' was not found` with an empty slot list. The report shows this error
-and exits with code 1. To fill a slot with a template, put the inner `Instance`
+and the run exits with code 1. To fill a slot with a template, put the inner `Instance`
 in the outer template's own file.
 
 **Declare every template you use.** Unity drops an `Instance` whose `template`

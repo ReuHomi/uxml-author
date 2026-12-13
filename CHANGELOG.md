@@ -2,7 +2,7 @@
 
 ## Unreleased — uxml-preview 0.9.0
 
-Moves to uxml-preview 0.9.0, whose reference is Unity 6.7 (6000.7.0f1).
+Moves to uxml-preview 0.9.0, which uses Unity 6.7 (6000.7.0f1) as its reference.
 `src/core.bundle.js` is regenerated from the published `uxml-preview@0.9.0`.
 
 ### Behaviour changes
@@ -14,7 +14,7 @@ Moves to uxml-preview 0.9.0, whose reference is Unity 6.7 (6000.7.0f1).
   logs an error for it, and the report names the slots that exist.
 - **A declared template written directly in a slot is expanded.** Before, it
   was dropped and the screen passed. Now Unity's behaviour applies: when an
-  `Instance` holds another `Instance` (also inside a wrapper), Unity finds none of the outer
+  `Instance` holds another `Instance` (even inside a wrapper), Unity finds none of the outer
   template's slots, logs `Slot '<name>' was not found` with an empty list and
   puts the child in the content container. The run exits 1.
 - **`display: grid` exits 3** (it was 1). Unity 6.7 accepts it; the core lays it
