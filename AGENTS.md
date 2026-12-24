@@ -17,7 +17,7 @@ Use Node 20 or newer.
 
 ## Language
 
-- Write reports to the repository owner in Korean: progress updates, investigation results, completion reports and questions. Report to other contributors in their own language.
+- Reply in the language of the user.
 - Write everything in the repository in English: code, comments, commit messages and documents.
 
 ## Rules
