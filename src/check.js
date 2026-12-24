@@ -250,6 +250,166 @@
   }
 
   /**
+   * Purpose:  sort every named element that has no size, or runs outside the
+   *           panel, by what caused it.
+   * Requires: `boxes`, `styles` and `labels` describe the same expanded tree.
+   * Ensures:  only `collapsed` and `overflow` are defects in the document.
+   *           `displayNone` is handed back because the caller compares it with
+   *           what was painted.
+   */
+  function judgeSizes(input) {
+    var doc = input.doc, boxes = input.boxes, styles = input.styles, labels = input.labels, panel = input.panel;
+
+    // A control the preview does not draw is height 0 by construction,
+    // so its node is not also counted as collapsed. A property it does not
+    // draw says nothing about the element's size, so it excludes nothing.
+    var excluded = new Set();
+    input.unsupported.forEach(function (w) {
+      if (w.node != null && (!w.subject || w.subject.kind === 'control')) excluded.add(w.node);
+    });
+    // An Image whose own picture this preview could not size: the core warns on
+    // its `source` or `--unity-image` that the intrinsic size is unavailable (no
+    // image, an image over the budget, a refused SVG). Unity sizes it from the
+    // imported asset. So a zero on an axis that its USS leaves to content is the
+    // preview's, not the document's; the layout-gap line already names it. The
+    // node is not excluded: an explicit 0 and an overflow on a known axis are
+    // the same with any file, so they stay defects (integration audit A1).
+    var unknownImage = new Set();
+    input.layoutGaps.forEach(function (w) {
+      var p = w.subject && w.subject.kind === 'property' && w.subject.property;
+      if (w.node != null && (p === 'source' || p === '--unity-image')) unknownImage.add(w.node);
+    });
+
+    // Two different things used to share one `return` here, and only one of them
+    // is legitimate. A node with no `name` is genuinely not a contract surface.
+    // A node absent from `labels` altogether means the tree we indexed is not
+    // the tree that was laid out — the index would then be silently skipping
+    // whole regions while still reporting a pass. That is an instrument fault,
+    // not a finding, so it gets its own channel and is never merged with the
+    // unnamed case.
+    //
+    // Zero size has three different causes, and only one is a defect:
+    //   hidden  — the element or an ancestor is `display: none` in the final
+    //             applied style (USS class, pseudo-state or inline alike). A
+    //             deliberate state, so it never reaches the exit code — but it
+    //             is always listed, because a class typo hides things too.
+    //   emptied — sized only by its children, and every laid-out child is
+    //             hidden or itself emptied. Same standing as hidden.
+    //   collapsed — everything else, including an explicit width/height of 0.
+    // opacity and visibility do not take an element out of layout, so they
+    // are not part of this rule; such an element still has its size.
+    function displayNone(id) {
+      var m = styles.get(id);
+      var d = m && m.get('display');
+      return d && d.value === 'none' ? d.origin : null;
+    }
+    var hiddenBy = new Map();           // id -> id of the element whose display is none
+    boxes.forEach(function (box, id) {
+      var info = labels.get(id);
+      if (!info) return;
+      if (displayNone(id)) { hiddenBy.set(id, id); return; }
+      for (var p = info.parent; p != null; p = labels.get(p) ? labels.get(p).parent : null) {
+        if (displayNone(p)) { hiddenBy.set(id, p); return; }
+      }
+    });
+    function explicitZero(id) {
+      var m = styles.get(id);
+      return ['width', 'height'].some(function (k) {
+        var v = m && m.get(k);
+        return !!v && EXPLICIT_ZERO.test(String(v.value).trim());
+      });
+    }
+    var emptiedMemo = new Map();
+    function isEmptied(id) {
+      if (emptiedMemo.has(id)) return emptiedMemo.get(id);
+      var info = labels.get(id), box = boxes.get(id), out = false;
+      if (info && box && (box.width === 0 || box.height === 0) && !hiddenBy.has(id) && !explicitZero(id)) {
+        var kids = info.children.filter(function (k) { return boxes.has(k); });
+        out = kids.length > 0 && kids.every(function (k) { return hiddenBy.has(k) || isEmptied(k); });
+      }
+      emptiedMemo.set(id, out);
+      return out;
+    }
+
+    // Waits on an image of unknown size: the image itself, or an element whose
+    // laid-out children are all hidden, emptied or waiting, at least one of them
+    // waiting. Such an element's size on an axis that its USS leaves to content
+    // comes from the image, so a zero there is excused too (integration audit A2).
+    // The excuse is per axis, never per node: an explicit 0 or an overflow on the
+    // element itself stays a defect.
+    var waitsMemo = new Map();
+    function waitsOnImage(id) {
+      if (waitsMemo.has(id)) return waitsMemo.get(id);
+      waitsMemo.set(id, false);
+      var out = unknownImage.has(id);
+      var info = labels.get(id);
+      if (!out && info && !hiddenBy.has(id)) {
+        var kids = info.children.filter(function (k) { return boxes.has(k); });
+        out = kids.some(waitsOnImage) &&
+          kids.every(function (k) { return hiddenBy.has(k) || isEmptied(k) || waitsOnImage(k); });
+      }
+      waitsMemo.set(id, out);
+      return out;
+    }
+    // An axis is left to content only when no USS on the element fixes it: not
+    // its width/height, not a zero max-width/max-height, and not flex-basis on
+    // the parent's main axis (USS: flex-direction defaults to column). A zero
+    // that one of these gives is the same with any file (re-audit, 2026-12-14).
+    function styleValue(id, k) {
+      var m = styles.get(id);
+      var v = m && m.get(k);
+      return v ? String(v.value).trim() : null;
+    }
+    function contentSized(id, k) {
+      var v = styleValue(id, k);
+      if (v !== null && v !== 'auto') return false;
+      var max = styleValue(id, k === 'width' ? 'max-width' : 'max-height');
+      if (max !== null && EXPLICIT_ZERO.test(max)) return false;
+      var basis = styleValue(id, 'flex-basis');
+      if (basis !== null && basis !== 'auto') {
+        var info = labels.get(id);
+        var dir = info && info.parent != null ? styleValue(info.parent, 'flex-direction') : null;
+        var main = dir === 'row' || dir === 'row-reverse' ? 'width' : 'height';
+        if (k === main) return false;
+      }
+      return true;
+    }
+    function zeroExcused(id, box) {
+      if (!waitsOnImage(id)) return false;
+      return [['width', box.width], ['height', box.height]].every(function (a) {
+        return a[1] !== 0 || contentSized(id, a[0]);
+      });
+    }
+
+    var collapsed = [], overflow = [], unindexed = [], hidden = [], emptied = [];
+    boxes.forEach(function (box, id) {
+      var info = labels.get(id);
+      if (!info) { unindexed.push(id); return; }
+      if (!info.name) return;                // unnamed nodes are not a contract surface
+      if (excluded.has(id)) return;
+      if (hiddenBy.has(id)) {
+        var by = hiddenBy.get(id), byInfo = labels.get(by) || {};
+        hidden.push({ id: id, type: info.type, name: info.name, box: box,
+                      by: { id: by, type: byInfo.type, name: byInfo.name, self: by === id },
+                      origin: describeOrigin(doc, displayNone(by)) });
+        return;                              // not laid out, so overflow cannot apply either
+      }
+      if ((box.width === 0 || box.height === 0) && !zeroExcused(id, box)) {
+        if (isEmptied(id)) emptied.push({ id: id, type: info.type, name: info.name, box: box });
+        else collapsed.push({ id: id, type: info.type, name: info.name, box: box });
+      }
+      if (box.left + box.width > panel.width || box.top + box.height > panel.height) {
+        overflow.push({ id: id, type: info.type, name: info.name, box: box });
+      }
+    });
+
+    return {
+      collapsed: collapsed, overflow: overflow, unindexed: unindexed,
+      hidden: hidden, emptied: emptied, displayNone: displayNone,
+    };
+  }
+
+  /**
    * Purpose: one render, turned into the channels a human and a model read.
    *
    * Deps/Effects: paints into `container`, allocates Yoga nodes.
@@ -366,151 +526,9 @@
     };
     var allWarnings = r.warnings.concat(expansion.warnings || []);
     allWarnings.forEach(function (w) { channels[classify(w)].push(w); });
-    var unsupported = channels.unsupported, missingAssets = channels.missingAssets,
-        versionDependent = channels.versionDependent, repeatedNames = channels.repeatedNames,
-        other = channels.other;
-
-    // A control the preview does not draw is height 0 by construction,
-    // so its node is not also counted as collapsed. A property it does not
-    // draw says nothing about the element's size, so it excludes nothing.
-    var excluded = new Set();
-    unsupported.forEach(function (w) {
-      if (w.node != null && (!w.subject || w.subject.kind === 'control')) excluded.add(w.node);
-    });
-    // An Image whose own picture this preview could not size: the core warns on
-    // its `source` or `--unity-image` that the intrinsic size is unavailable (no
-    // image, an image over the budget, a refused SVG). Unity sizes it from the
-    // imported asset. So a zero on an axis that its USS leaves to content is the
-    // preview's, not the document's; the layout-gap line already names it. The
-    // node is not excluded: an explicit 0 and an overflow on a known axis are
-    // the same with any file, so they stay defects (integration audit A1).
-    var unknownImage = new Set();
-    channels.layoutGaps.forEach(function (w) {
-      var p = w.subject && w.subject.kind === 'property' && w.subject.property;
-      if (w.node != null && (p === 'source' || p === '--unity-image')) unknownImage.add(w.node);
-    });
-
-    // Two different things used to share one `return` here, and only one of them
-    // is legitimate. A node with no `name` is genuinely not a contract surface.
-    // A node absent from `labels` altogether means the tree we indexed is not
-    // the tree that was laid out — the index would then be silently skipping
-    // whole regions while still reporting a pass. That is an instrument fault,
-    // not a finding, so it gets its own channel and is never merged with the
-    // unnamed case.
-    //
-    // Zero size has three different causes, and only one is a defect:
-    //   hidden  — the element or an ancestor is `display: none` in the final
-    //             applied style (USS class, pseudo-state or inline alike). A
-    //             deliberate state, so it never reaches the exit code — but it
-    //             is always listed, because a class typo hides things too.
-    //   emptied — sized only by its children, and every laid-out child is
-    //             hidden or itself emptied. Same standing as hidden.
-    //   collapsed — everything else, including an explicit width/height of 0.
-    // opacity and visibility do not take an element out of layout, so they
-    // are not part of this rule; such an element still has its size.
-    function displayNone(id) {
-      var m = resolved.styles.get(id);
-      var d = m && m.get('display');
-      return d && d.value === 'none' ? d.origin : null;
-    }
-    var hiddenBy = new Map();           // id -> id of the element whose display is none
-    r.boxes.forEach(function (box, id) {
-      var info = labels.get(id);
-      if (!info) return;
-      if (displayNone(id)) { hiddenBy.set(id, id); return; }
-      for (var p = info.parent; p != null; p = labels.get(p) ? labels.get(p).parent : null) {
-        if (displayNone(p)) { hiddenBy.set(id, p); return; }
-      }
-    });
-    function explicitZero(id) {
-      var m = resolved.styles.get(id);
-      return ['width', 'height'].some(function (k) {
-        var v = m && m.get(k);
-        return !!v && EXPLICIT_ZERO.test(String(v.value).trim());
-      });
-    }
-    var emptiedMemo = new Map();
-    function isEmptied(id) {
-      if (emptiedMemo.has(id)) return emptiedMemo.get(id);
-      var info = labels.get(id), box = r.boxes.get(id), out = false;
-      if (info && box && (box.width === 0 || box.height === 0) && !hiddenBy.has(id) && !explicitZero(id)) {
-        var kids = info.children.filter(function (k) { return r.boxes.has(k); });
-        out = kids.length > 0 && kids.every(function (k) { return hiddenBy.has(k) || isEmptied(k); });
-      }
-      emptiedMemo.set(id, out);
-      return out;
-    }
-
-    // Waits on an image of unknown size: the image itself, or an element whose
-    // laid-out children are all hidden, emptied or waiting, at least one of them
-    // waiting. Such an element's size on an axis that its USS leaves to content
-    // comes from the image, so a zero there is excused too (integration audit A2).
-    // The excuse is per axis, never per node: an explicit 0 or an overflow on the
-    // element itself stays a defect.
-    var waitsMemo = new Map();
-    function waitsOnImage(id) {
-      if (waitsMemo.has(id)) return waitsMemo.get(id);
-      waitsMemo.set(id, false);
-      var out = unknownImage.has(id);
-      var info = labels.get(id);
-      if (!out && info && !hiddenBy.has(id)) {
-        var kids = info.children.filter(function (k) { return r.boxes.has(k); });
-        out = kids.some(waitsOnImage) &&
-          kids.every(function (k) { return hiddenBy.has(k) || isEmptied(k) || waitsOnImage(k); });
-      }
-      waitsMemo.set(id, out);
-      return out;
-    }
-    // An axis is left to content only when no USS on the element fixes it: not
-    // its width/height, not a zero max-width/max-height, and not flex-basis on
-    // the parent's main axis (USS: flex-direction defaults to column). A zero
-    // that one of these gives is the same with any file (re-audit, 2026-12-14).
-    function styleValue(id, k) {
-      var m = resolved.styles.get(id);
-      var v = m && m.get(k);
-      return v ? String(v.value).trim() : null;
-    }
-    function contentSized(id, k) {
-      var v = styleValue(id, k);
-      if (v !== null && v !== 'auto') return false;
-      var max = styleValue(id, k === 'width' ? 'max-width' : 'max-height');
-      if (max !== null && EXPLICIT_ZERO.test(max)) return false;
-      var basis = styleValue(id, 'flex-basis');
-      if (basis !== null && basis !== 'auto') {
-        var info = labels.get(id);
-        var dir = info && info.parent != null ? styleValue(info.parent, 'flex-direction') : null;
-        var main = dir === 'row' || dir === 'row-reverse' ? 'width' : 'height';
-        if (k === main) return false;
-      }
-      return true;
-    }
-    function zeroExcused(id, box) {
-      if (!waitsOnImage(id)) return false;
-      return [['width', box.width], ['height', box.height]].every(function (a) {
-        return a[1] !== 0 || contentSized(id, a[0]);
-      });
-    }
-
-    var collapsed = [], overflow = [], unindexed = [], hidden = [], emptied = [];
-    r.boxes.forEach(function (box, id) {
-      var info = labels.get(id);
-      if (!info) { unindexed.push(id); return; }
-      if (!info.name) return;                // unnamed nodes are not a contract surface
-      if (excluded.has(id)) return;
-      if (hiddenBy.has(id)) {
-        var by = hiddenBy.get(id), byInfo = labels.get(by) || {};
-        hidden.push({ id: id, type: info.type, name: info.name, box: box,
-                      by: { id: by, type: byInfo.type, name: byInfo.name, self: by === id },
-                      origin: describeOrigin(doc, displayNone(by)) });
-        return;                              // not laid out, so overflow cannot apply either
-      }
-      if ((box.width === 0 || box.height === 0) && !zeroExcused(id, box)) {
-        if (isEmptied(id)) emptied.push({ id: id, type: info.type, name: info.name, box: box });
-        else collapsed.push({ id: id, type: info.type, name: info.name, box: box });
-      }
-      if (box.left + box.width > panel.width || box.top + box.height > panel.height) {
-        overflow.push({ id: id, type: info.type, name: info.name, box: box });
-      }
+    var sizes = judgeSizes({
+      doc: doc, boxes: r.boxes, styles: resolved.styles, labels: labels, panel: panel,
+      unsupported: channels.unsupported, layoutGaps: channels.layoutGaps,
     });
 
     // The two cascades must agree. The painted element carries `display: none`
@@ -520,7 +538,7 @@
     var cascadeMismatch = [];
     r.elements.forEach(function (el, id) {
       var painted = el.style && el.style.display === 'none';
-      if (painted !== !!displayNone(id)) {
+      if (painted !== !!sizes.displayNone(id)) {
         var info = labels.get(id) || {};
         cascadeMismatch.push({ id: id, type: info.type, name: info.name });
       }
@@ -559,19 +577,19 @@
         textCollisions: textCollisions,
       },
       parseWarnings: parsed.warnings || [],
-      unsupported: unsupported,
+      unsupported: channels.unsupported,
       layoutGaps: channels.layoutGaps,
       matchesUnity: channels.matchesUnity,
-      missingAssets: missingAssets,
-      versionDependent: versionDependent,
-      repeatedNames: repeatedNames,
-      other: other,
-      collapsed: collapsed,
-      hidden: hidden,
-      emptied: emptied,
+      missingAssets: channels.missingAssets,
+      versionDependent: channels.versionDependent,
+      repeatedNames: channels.repeatedNames,
+      other: channels.other,
+      collapsed: sizes.collapsed,
+      hidden: sizes.hidden,
+      emptied: sizes.emptied,
       cascadeMismatch: cascadeMismatch,
-      overflow: overflow,
-      unindexed: unindexed,
+      overflow: sizes.overflow,
+      unindexed: sizes.unindexed,
       injected: injected,
       // Kept under the old names: every consumer reads them, and a stylesheet
       // is still what most of them are. `deps*` is the honest superset.
@@ -589,7 +607,7 @@
     };
   }
 
-  // Every `subject.kind` uxml-preview 0.7.1 documents (api.md, "subject"). Both `reason` and
+  // Every `subject.kind` of uxml-preview 0.9.0 (`WarningSubject` in its types). Both `reason` and
   // `subject.kind` are open sets — the core may add values in a minor release —
   // so anything outside these lists is not guessed at: it goes to `other`,
   // where it is printed and fails the run, rather than vanishing into a channel
